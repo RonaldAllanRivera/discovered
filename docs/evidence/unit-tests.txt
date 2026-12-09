@@ -1,5 +1,5 @@
 
-> stuck-candidates@0.1.0 test
+> stuck-candidates@1.0.0 test
 > vitest run
 
 
@@ -8,6 +8,6 @@
 
  Test Files  11 passed (11)
       Tests  111 passed (111)
-   Start at  19:45:49
-   Duration  7.76s (tests 82%, import 11%, transform 4%, worker 3%)
+   Start at  19:55:37
+   Duration  5.86s (tests 84%, import 10%, transform 4%, worker 2%)
 

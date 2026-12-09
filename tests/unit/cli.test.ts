@@ -16,7 +16,9 @@ function run(...args: string[]) {
 beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stuck-cli-')); });
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
-describe('cli', () => {
+// Each test starts the CLI in a child process (tsx), about 1 s each when idle and several times that on a busy machine.
+// The last test starts six. So these tests get their own timeout; the global 5 s default stays.
+describe('cli', { timeout: 60_000 }, () => {
   it('writes one .eml per manager and needs-a-look.csv', () => {
     const out = path.join(tmp, 'nested', 'out');
     const r = run('public/samples/sample-export.csv', '--as-of', '2026-11-30', '--out', out);
