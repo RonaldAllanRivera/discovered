@@ -19,7 +19,7 @@
 - Stale-file warning when the newest date in the file is **more than 3 days** before the as-of date (`STALE_FILE_DAYS = 3`).
 - Every data row ends up in exactly one bucket: `rowsRead = duplicatesRemoved + conflictRowsMerged + stuck + noDate + needsLook + onTrack + closed`. Every report test asserts this.
 - Only made-up data (`@example.com` emails) in fixtures and samples.
-- Allan commits by hand from this folder: each "Checkpoint" below is where he commits, with the message given. No git worktrees.
+- Each "Checkpoint" below is a commit on `main`, with the message given, made in this folder (Allan's choice). No git worktrees, no second clones.
 - Before any code that uses a library, check its current docs with Context7.
 - The customer questions in the definition of done went to Discovered once, on 9 Dec 2026. The build doesn't wait for answers: it follows the assumptions written there. If an answer changes a rule, the change goes into the revision round as a CHANGELOG entry.
 
@@ -439,15 +439,14 @@ export interface EmailDraft { to: string; subject: string; text: string; html: s
   - Links to the definition of done, the evidence and the note.
   - How I worked with the agent: plan first, parallel tasks, reviews, and the mistakes caught, each with the real example from the logs. Write this from what actually happened, at the end.
   - Where the agent logs are, and how they were sent.
-- [ ] **Step 5: 10-minute check.** Clone the repo fresh into the session scratchpad, follow only the README's Docker steps, time it (target: under 10 minutes), then delete the clone. Add the time to the write-up.
+- [ ] **Step 5: 10-minute check.** Time `docker compose build --no-cache` plus `docker compose up -d` from this folder, following only the README (target: under 10 minutes). The fresh-checkout proof is the GitHub Actions run: a clean checkout running `npm ci`, the build and every test. Add both to the write-up.
 - [ ] **Checkpoint:** `docs: README, changelog, next steps and write-up`
 
 ---
 
 ### Task 12: Publish (only after Allan says yes)
 
-- [ ] Allan decides: public or private GitHub repo, and the repo name (suggestion: `stuck-candidates`).
-- [ ] Allan creates the repo and pushes (or approves `gh repo create`).
+- [x] Allan created the public repo `RonaldAllanRivera/discovered`; `main` is pushed.
 - [ ] Allan imports the repo in the Vercel dashboard (Add New → Project → pick the repo → Deploy). Vercel builds from git, so only committed files go up.
 - [ ] Open the live URL, load all four sample links, and take `docs/evidence/06-live-site.png`. Put the URL in the README and the write-up.
 - [ ] Allan exports the raw agent logs (`C:\Users\jaero\.claude\projects\e--code-discovered\*.jsonl`), zipped, and sends them **privately** with the submission, never committed: they contain his contact details from the resume.
