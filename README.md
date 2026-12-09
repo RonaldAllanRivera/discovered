@@ -50,7 +50,7 @@ Nothing is dropped without telling you.
 - **Columns renamed or in another order:** found by name ("Stage" for Status, "Manager" for Hiring Manager). Extra columns are ignored and listed.
 - **A file saved from Excel on Windows:** names like "José Peña" read correctly.
 - **No Candidate Name or Status column, an empty file, or an Excel file instead of CSV:** a clear message saying what to do. No crash.
-- **A very large file:** 12,000 rows take seconds.
+- **A very large file:** 12,000 rows open in a few seconds.
 
 The full list is in the [definition of done](docs/definition-of-done.md#how-messy-data-is-handled).
 
@@ -78,7 +78,7 @@ npm ci && npm run build && npm start
 
 Open http://localhost:3000. For development with live reload, use `npm run dev`.
 
-Expected time: <!-- TIMING: Node install, build and start, filled in after the timed Docker build -->
+Expected time: <!-- TIMING: Node install, build and test, filled in from the CI run -->
 
 ## Command-line version
 
@@ -114,7 +114,7 @@ This reads files from `public/samples/` and writes to `out/`.
 
 | Command | What it checks |
 |---|---|
-| `npm test` | Unit tests (Vitest): the 3-day and more-than-7-day limits, the hand-counted totals for the sample, every messy sample file, the row accounting, the emails, the command-line version, and a 12,000-row file in under 1.5 seconds |
+| `npm test` | Unit tests (Vitest): the 3-day and more-than-7-day limits, the hand-counted totals for the sample, every messy sample file, the row accounting, the emails, the command-line version, and a 12,000-row file read correctly in under 10 seconds (a guard against a slowdown, not a speed benchmark) |
 | `npm run test:e2e` | Browser tests (Playwright): builds the app, then opens the sample, messy, empty, missing-column and 12,000-row files, downloads an `.eml` and checks the stale-file warning. Saves the screenshots below. |
 | `npm run typecheck` | TypeScript types |
 | `npm run lint` | ESLint |
