@@ -31,6 +31,7 @@ I used Claude Code. I set the definition of done, made the decisions, and direct
 4. **Tests before code.** For every core and command-line task, the implementer wrote the tests first and recorded the failing first run in its report. Every fix to the core or the command-line version comes with a test that pins the bug.
 5. **A separate reviewer agent per task**, checking the work against the plan (spec compliance) and for code quality. Findings went back for a fix round, then a re-review, until the review was clean. The main agent committed each task.
 6. **Decisions written down.** When a review raised something the plan didn't settle, the decision went into an execution log, with what it would cost if wrong, before the fix. For example, when the command-line version overwrote email files whose names clashed, the fix went where the overwrite happens (unique file names in the command-line version), not into the shared core that the page also uses. Some decisions were set before the build: one project folder with no git worktrees or second clones (my working rules), tasks in parallel where the plan allows, and one commit per task.
+7. **A final whole-branch review** at the end, on the most capable model, reading the whole branch against the definition of done instead of one task against the plan. Its findings went into one fix wave, tests first, followed by one scoped re-review.
 
 ### Mistakes caught during the build
 
@@ -43,6 +44,9 @@ I used Claude Code. I set the definition of done, made the decisions, and direct
 | The command-line version overwrote an email file when two managers' names gave the same file name (José Peña and Jose Pena), and still reported the wrong file count. It also accepted impossible dates such as 2026-02-31. | Reviewer, command-line task | `eb3419e` |
 | That fix's own regression: `--as-of 2026-13-01` crashed with a stack trace instead of printing the usage line. | Re-review of the fix | `a256f4a` |
 | Rows with neither a name nor an email were treated as the same person and merged, which hid the "No candidate name" rows. | Reviewer, duplicates task | `ab9fe5d` |
+| When two rows for the same person and job conflicted and the newest was Hired or Rejected, the "check which is right" flag appeared nowhere. The plan had put the closed check before the flag check. Such rows now go to Needs a look. | Final whole-branch review | `89ec099` |
+| Dates as Excel saves them (30-Nov-26, 11/30/2026 14:05) were reported as unreadable, although the page tells users to save from Excel. Checked against the sample re-saved by Excel: 6 stuck candidates had moved to "no status date". | Final whole-branch review | `89ec099` |
+| `needs-a-look.csv` wrote cells as they were, so a candidate name starting with `=` would run as a formula when opened in Excel. Such cells are now escaped, including one with a line break, which Papa Parse's default pattern misses. | Final whole-branch review | `89ec099` |
 
 Process problems caught on the way:
 
