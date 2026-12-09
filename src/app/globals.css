@@ -1,26 +1,46 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  Desk and paper: a cool grey-blue desk, white sheets for anything she reads or sends,
+  workwear blue for actions, hi-vis amber only for things that need her attention.
+*/
+@theme {
+  --color-desk: #ebf0f4;
+  --color-desk-deep: #dce4eb;
+  --color-sheet: #ffffff;
+  --color-tray: #f5f7f9;
+  --color-ink: #15222e;
+  --color-steel: #4f5d6b;
+  --color-rule: #cfd9e2;
+  --color-rule-strong: #93a5b6;
+  --color-workwear: #1d4e7a;
+  --color-workwear-dark: #143a5c;
+  --color-workwear-tint: #e6eef6;
+  --color-hivis-50: #fff6e0;
+  --color-hivis-400: #e3a92b;
+  --color-hivis-800: #6f3d00;
+  --color-brick-50: #fcedeb;
+  --color-brick-300: #e5a39c;
+  --color-brick-800: #8a241c;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: light;
+    background-color: var(--color-desk);
+    color: var(--color-ink);
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  :focus-visible {
+    outline: 3px solid var(--color-workwear);
+    outline-offset: 2px;
+  }
+
+  summary {
+    cursor: pointer;
+  }
 }

@@ -1,0 +1,140 @@
+import { useId, useMemo, useState } from 'react';
+import { buildEmail, toEml, toMailto, type IsoDate, type ManagerList } from '@/core';
+import { copyRichText, downloadFile } from '@/lib/browser';
+
+const TOO_LONG = 'Too long for this button: use Copy email';
+
+interface Props {
+  list: ManagerList;
+  asOf: IsoDate;
+  to: string;
+  onToChange: (value: string) => void;
+}
+
+// Line breaks in the To address would let someone add extra headers to the .eml file.
+const cleanAddress = (s: string) => s.replace(/[\r\n]+/g, '').trim();
+
+// The preview is sandboxed, so the page can't measure it: size it from the number of rows
+// (measured on a laptop-width page). Very long lists scroll inside the preview.
+function previewHeight(list: ManagerList): number {
+  const rows = list.stuck.length + list.noDate.length;
+  const sections = (list.stuck.length > 0 ? 1 : 0) + (list.noDate.length > 0 ? 1 : 0);
+  return Math.min(1600, Math.max(200, 180 + sections * 45 + rows * 48));
+}
+
+export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
+  const toId = useId();
+  const hintId = useId();
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const base = useMemo(() => buildEmail(list, asOf), [list, asOf]);
+  const address = cleanAddress(to);
+  const draft = useMemo(() => ({ ...base, to: address }), [base, address]);
+  const mailto = useMemo(() => toMailto(draft), [draft]);
+  const who = list.isUnassigned ? 'candidates with no hiring manager' : list.manager;
+
+  const copy = async () => {
+    try {
+      await copyRichText(draft.html, draft.text);
+      setNote({ ok: true, text: 'Copied. Paste it into a new email.' });
+    } catch {
+      setNote({ ok: false, text: "This browser wouldn't copy. Use Download .eml instead." });
+    }
+  };
+  const download = () => {
+    downloadFile(draft.fileName, toEml(draft), 'message/rfc822');
+    setNote({ ok: true, text: `Saved ${draft.fileName}. Open it to send from your email app.` });
+  };
+  const open = () => {
+    if (mailto) window.location.assign(mailto);
+  };
+
+  const secondary =
+    'rounded-md border border-rule-strong bg-sheet px-4 py-2.5 font-semibold text-ink hover:border-workwear hover:bg-workwear-tint disabled:cursor-not-allowed disabled:border-rule disabled:bg-tray disabled:text-steel';
+
+  return (
+    <div>
+      <div className="border-b border-rule px-5 py-5 sm:px-6">
+        {list.isUnassigned && (
+          <p className="mb-4 max-w-[46rem] text-steel">
+            Nobody is named as hiring manager for these candidates, so this email is for you, or whoever assigns
+            managers.
+          </p>
+        )}
+        <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3">
+          <label htmlFor={toId} className="pt-2.5 font-semibold text-steel">
+            To
+          </label>
+          <div>
+            <input
+              id={toId}
+              type="text"
+              inputMode="email"
+              autoComplete="email"
+              spellCheck={false}
+              placeholder="manager@company.com"
+              value={to}
+              onChange={(e) => {
+                onToChange(e.target.value.replace(/[\r\n]+/g, ''));
+                setNote(null);
+              }}
+              className="h-11 w-full max-w-[28rem] rounded-md border border-rule-strong bg-sheet px-3 text-ink placeholder:text-steel"
+            />
+            <p className="mt-1.5 text-sm text-steel">Remembered on this computer for next time.</p>
+          </div>
+          <span className="font-semibold text-steel">Subject</span>
+          <p className="font-semibold text-ink">{draft.subject}</p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 border-b border-rule px-5 py-4 sm:px-6">
+        <button
+          type="button"
+          onClick={copy}
+          className="rounded-md border border-workwear bg-workwear px-4 py-2.5 font-semibold text-white hover:border-workwear-dark hover:bg-workwear-dark"
+        >
+          Copy email
+        </button>
+        <button
+          type="button"
+          onClick={open}
+          disabled={!mailto}
+          title={mailto ? undefined : TOO_LONG}
+          aria-describedby={mailto ? undefined : hintId}
+          className={secondary}
+        >
+          Open in email app
+        </button>
+        <button type="button" onClick={download} className={secondary}>
+          Download .eml
+        </button>
+        <p
+          role="status"
+          className={`flex items-center gap-1.5 text-[0.95rem] ${note?.ok === false ? 'text-brick-800' : 'text-ink'}`}
+        >
+          {note?.ok && (
+            <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 text-workwear" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m3 8.5 3.25 3L13 4.5" />
+            </svg>
+          )}
+          {note?.text}
+        </p>
+        {!mailto && (
+          <p id={hintId} className="basis-full text-sm text-steel">
+            {TOO_LONG}
+          </p>
+        )}
+      </div>
+
+      <div className="rounded-b-lg bg-tray px-3 py-4 sm:px-6 sm:py-6">
+        <iframe
+          sandbox=""
+          srcDoc={draft.html}
+          title={`Email preview for ${who}`}
+          style={{ height: previewHeight(list) }}
+          className="block w-full rounded-md border border-rule bg-white p-3 shadow-[0_1px_2px_rgba(21,34,46,0.06),0_10px_28px_-14px_rgba(21,34,46,0.25)] sm:p-5"
+        />
+      </div>
+    </div>
+  );
+}
