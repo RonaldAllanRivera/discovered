@@ -28,7 +28,7 @@ describe('evaluate', () => {
   });
   // A closed row is on nobody's list, so its flag would be seen nowhere: it goes to Needs a look instead.
   const conflict = [
-    { kind: 'flag' as const, text: '2 rows for this job: X (25 Nov 2026, row 3) and Offer Sent (1 Nov 2026, row 2). Check which is right in Discovered' },
+    { kind: 'flag' as const, text: '2 rows for this job: X (25 Nov 2026) and Offer Sent (1 Nov 2026). Check which is right in Discovered' },
     { kind: 'info' as const, text: 'Also applied for: Clerk' },
   ];
   it('a flagged Hired row needs a look', () => {
@@ -56,7 +56,8 @@ describe('evaluate', () => {
       { outcome: 'no_date', days: null, reason: 'No status date', action: 'Check the status date in Discovered' });
   });
   it('future date', () => {
-    expect(ev({ date: '2026-12-25' }).reason).toBe('Date 25 Dec 2026 is after the as-of date');
+    // Names the date being counted to, as the page shows it, not "the as-of date".
+    expect(ev({ date: '2026-12-25' }).reason).toBe('Date 25 Dec 2026 is after Thu 10 Dec 2026');
     expect(ev({ date: '2026-12-25' }).outcome).toBe('no_date');
   });
   it('flag note gives needs_look when not stuck, stuck wins otherwise', () => {

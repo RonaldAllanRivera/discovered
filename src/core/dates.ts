@@ -70,13 +70,13 @@ export function detectDateOrder(values: string[]): DateOrderResult | null {
   }
   if (!sawSlash) return null;
   if (mdy !== null && dmy !== null) {
-    return { order: 'MDY', conflicting: true, reason: `Slash dates are mixed: "${mdy}" can only be month/day but "${dmy}" can only be day/month` };
+    return { order: 'MDY', conflicting: true, reason: `Slash dates are mixed: “${mdy}” can only be month/day but “${dmy}” can only be day/month` };
   }
   if (mdy !== null) {
-    return { order: 'MDY', conflicting: false, reason: `Read slash dates as month/day because "${mdy}" can only be month/day` };
+    return { order: 'MDY', conflicting: false, reason: `Read slash dates as month/day because “${mdy}” can only be month/day` };
   }
   if (dmy !== null) {
-    return { order: 'DMY', conflicting: false, reason: `Read slash dates as day/month because "${dmy}" can only be day/month` };
+    return { order: 'DMY', conflicting: false, reason: `Read slash dates as day/month because “${dmy}” can only be day/month` };
   }
   return { order: 'MDY', conflicting: false, reason: 'All slash dates could be read either way; assumed US month/day' };
 }

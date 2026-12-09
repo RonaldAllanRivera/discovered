@@ -96,7 +96,7 @@ It writes one `.eml` file per hiring manager, an `unassigned.eml` when some cand
 ```text
 $ npm run report -- public/samples/sample-export.csv --as-of 2026-11-30
 47 rows read: 1 duplicate removed, 2 conflicting rows merged, 21 stuck, 5 with no date, 5 need a look, 9 on track, 4 closed
-- Read slash dates as month/day because "11/18/2026" can only be month/day
+- Read slash dates as month/day because “11/18/2026” can only be month/day
 Wrote 4 files to out
 ```
 
@@ -115,7 +115,7 @@ This reads files from `public/samples/` and writes to `out/`.
 | Command | What it checks |
 |---|---|
 | `npm test` | Unit tests (Vitest): the 3-day and more-than-7-day limits, the hand-counted totals for the sample, every messy sample file, the row accounting, the emails, the command-line version, and a 12,000-row file read correctly in under 10 seconds (a guard against a slowdown, not a speed benchmark) |
-| `npm run test:e2e` | Browser tests (Playwright): builds the app, then opens the sample, messy, empty, missing-column and 12,000-row files, downloads an `.eml` and checks the stale-file warning. Saves the screenshots below. |
+| `npm run test:e2e` | Browser tests (Playwright): builds the app, then opens the sample, messy, empty, missing-column and 12,000-row files, downloads an `.eml`, and checks the stale-file warning, **Open in email app**, the preview's focus ring, the tabs on a phone-width screen, and that a CSV cell can never run script. Saves the screenshots below. |
 | `npm run typecheck` | TypeScript types |
 | `npm run lint` | ESLint |
 

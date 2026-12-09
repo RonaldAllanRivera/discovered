@@ -1,13 +1,16 @@
 
-Running 8 tests using 1 worker
+Running 11 tests using 1 worker
 
-  ok 1 [chromium] › tests\e2e\report.spec.ts:36:1 › sample file: summary and one tab per hiring manager (863ms)
-  ok 2 [chromium] › tests\e2e\report.spec.ts:56:1 › messy file: the Needs a look tab explains each problem row (731ms)
-  ok 3 [chromium] › tests\e2e\report.spec.ts:65:1 › empty file: says it has no candidates (427ms)
-  ok 4 [chromium] › tests\e2e\report.spec.ts:71:1 › missing column: the message names Status (480ms)
-  ok 5 [chromium] › tests\e2e\report.spec.ts:77:1 › large file: 12,000 rows are read within 5 seconds (2.9s)
-  ok 6 [chromium] › tests\e2e\report.spec.ts:91:1 › Download .eml saves dana-wu.eml (1.2s)
-  ok 7 [chromium] › tests\e2e\report.spec.ts:132:1 › stale file: warns, and one click uses the newest date in the file (671ms)
-  ok 8 [chromium] › tests\e2e\report.spec.ts:142:1 › preview: a CSV cell can never run script (746ms)
+  ok  1 [chromium] › tests\e2e\report.spec.ts:36:1 › sample file: summary and one tab per hiring manager (825ms)
+  ok  2 [chromium] › tests\e2e\report.spec.ts:57:1 › messy file: the Needs a look tab explains each problem row (576ms)
+  ok  3 [chromium] › tests\e2e\report.spec.ts:66:1 › empty file: says it has no candidates (369ms)
+  ok  4 [chromium] › tests\e2e\report.spec.ts:72:1 › missing column: the message names Status (441ms)
+  ok  5 [chromium] › tests\e2e\report.spec.ts:78:1 › large file: 12,000 rows are read within 5 seconds (2.2s)
+  ok  6 [chromium] › tests\e2e\report.spec.ts:92:1 › Download .eml saves dana-wu.eml (1.0s)
+  ok  7 [chromium] › tests\e2e\report.spec.ts:133:1 › stale file: warns, and one click uses the newest date in the file (523ms)
+  ok  8 [chromium] › tests\e2e\report.spec.ts:145:1 › Open in email app: the whole email when it fits, otherwise copies it and opens a short draft (865ms)
+  ok  9 [chromium] › tests\e2e\report.spec.ts:194:1 › keyboard: the email preview shows a focus ring when tabbed to (759ms)
+  ok 10 [chromium] › tests\e2e\report.spec.ts:208:1 › narrow screen: the tabs stay in one row, joined to the panel, and scroll sideways (715ms)
+  ok 11 [chromium] › tests\e2e\report.spec.ts:235:1 › preview: a CSV cell can never run script (502ms)
 
-  8 passed (9.5s)
+  11 passed (20.5s)

@@ -36,8 +36,12 @@ describe('dedupe on the sample', () => {
   it('flags row 24', () => {
     expect(row(24)!.notes).toContainEqual({
       kind: 'flag',
-      text: '2 rows for this job: New candidate (30 Nov 2026, row 24) and Offer Sent (24 Nov 2026, row 25). Check which is right in Discovered',
+      text: '2 rows for this job: New candidate (30 Nov 2026) and Offer Sent (24 Nov 2026). Check which is right in Discovered',
     });
+  });
+  // The note can end up in a hiring manager's email, and managers don't have the spreadsheet.
+  it('notes never cite spreadsheet row numbers', () => {
+    for (const a of r.apps) for (const n of a.notes) expect(n.text).not.toMatch(/\brows? \d/);
   });
   it('notes other jobs', () => {
     expect(row(7)!.notes).toContainEqual({ kind: 'info', text: 'Also applied for: Plumber' });
@@ -55,8 +59,7 @@ describe('dedupe rules', () => {
       app({ rowNumber: 3, statusRaw: 'Hired', status: 'hired', date: '2026-11-01' }),
     ]);
     expect(r.apps.map((a) => a.rowNumber)).toEqual([3]);
-    expect(r.apps[0].notes[0].text).toContain('Hired (1 Nov 2026, row 3) and ');
-    expect(r.apps[0].notes[0].text).toContain('New candidate (no date, row 2)');
+    expect(r.apps[0].notes[0].text).toBe('2 rows for this job: Hired (1 Nov 2026) and New candidate (no date). Check which is right in Discovered');
     const t = dedupe([
       app({ rowNumber: 2, status: 'hired', statusRaw: 'Hired', date: '2026-11-01' }),
       app({ rowNumber: 3, status: 'rejected', statusRaw: 'Rejected', date: '2026-11-01' }),
@@ -71,7 +74,7 @@ describe('dedupe rules', () => {
     ]);
     expect(r.conflictRowsMerged).toBe(2);
     expect(r.apps[0].notes[0].text).toBe(
-      '3 rows for this job: Hired (3 Nov 2026, row 3), Offer Sent (2 Nov 2026, row 4) and New candidate (1 Nov 2026, row 2). Check which is right in Discovered');
+      '3 rows for this job: Hired (3 Nov 2026), Offer Sent (2 Nov 2026) and New candidate (1 Nov 2026). Check which is right in Discovered');
   });
 });
 

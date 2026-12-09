@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { buildReport, toIsoLocal, type IsoDate, type ManagerList } from '@/core';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { buildReport, countInEmail, toIsoLocal, type IsoDate, type ManagerList } from '@/core';
 import { loadManagerEmails, saveManagerEmail } from '@/lib/browser';
 import FileDrop from './FileDrop';
 import ReportHeader from './ReportHeader';
@@ -24,6 +24,19 @@ interface Tab {
 
 const emailKey = (l: ManagerList) => (l.isUnassigned ? '(no hiring manager)' : l.manager.toLowerCase());
 
+// The width of the fade at each end of the tab strip. A tab brought into view clears it.
+const FADE = 32;
+
+// Scrolls the tab strip sideways, never the page, so the whole tab shows, clear of the fades.
+function revealTab(tab: HTMLElement) {
+  const strip = tab.parentElement;
+  if (!strip) return;
+  const start = tab.offsetLeft - FADE;
+  const end = tab.offsetLeft + tab.offsetWidth + FADE - strip.clientWidth;
+  if (start < strip.scrollLeft) strip.scrollLeft = start;
+  else if (end > strip.scrollLeft) strip.scrollLeft = end;
+}
+
 export default function StuckReportApp() {
   const [file, setFile] = useState<Loaded | null>(null);
   const [asOf, setAsOf] = useState<IsoDate>('');
@@ -35,6 +48,9 @@ export default function StuckReportApp() {
   const [error, setError] = useState<string | null>(null);
   const loadId = useRef(0);
   const ids = useId();
+  const stripRef = useRef<HTMLDivElement>(null);
+  // Whether there are more tabs out of sight to the left or right of the strip.
+  const [more, setMore] = useState({ left: false, right: false });
 
   // A file dropped beside the drop zone would otherwise open in the tab and replace the page.
   useEffect(() => {
@@ -124,7 +140,8 @@ export default function StuckReportApp() {
   const tabs: Tab[] =
     report && !report.fatal
       ? [
-          ...report.managers.map((m, i) => ({ key: `${i}:${m.manager}`, label: m.manager, count: m.stuck.length, list: m })),
+          // The number is everyone the tab's email lists: stuck, and with no status date.
+          ...report.managers.map((m, i) => ({ key: `${i}:${m.manager}`, label: m.manager, count: countInEmail(m), list: m })),
           { key: 'needs-look', label: 'Needs a look', count: report.needsLook.length, list: null },
         ]
       : [];
@@ -133,6 +150,30 @@ export default function StuckReportApp() {
   const activeList = active?.list ?? null;
   const tabId = (i: number) => `${ids}-tab-${i}`;
   const panelId = `${ids}-panel`;
+  // Changes when tabs come or go, or their numbers change, so the fades are worked out again.
+  const tabText = tabs.map((t) => `${t.label} (${t.count})`).join(', ');
+
+  // The tab strip stays one row. When the tabs don't fit, it scrolls sideways and fades at each end with more tabs.
+  const measureStrip = useCallback(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const left = strip.scrollLeft > 1;
+    const right = strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1;
+    setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+  }, []);
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip || typeof ResizeObserver === 'undefined') return;
+    // Fires once on observing, then whenever the strip or a tab changes size.
+    const observer = new ResizeObserver(measureStrip);
+    observer.observe(strip);
+    for (const tab of strip.children) observer.observe(tab);
+    return () => observer.disconnect();
+  }, [measureStrip, tabText]);
+  // A new file starts with its first tab selected, so show the start of the strip.
+  useEffect(() => {
+    stripRef.current?.scrollTo({ left: 0 });
+  }, [file]);
 
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const last = tabs.length - 1;
@@ -146,7 +187,9 @@ export default function StuckReportApp() {
     if (next === undefined) return;
     e.preventDefault();
     setSelected(tabs[next].key);
-    document.getElementById(tabId(next))?.focus();
+    const tab = document.getElementById(tabId(next));
+    tab?.focus();
+    if (tab) revealTab(tab);
   };
 
   return (
@@ -172,40 +215,57 @@ export default function StuckReportApp() {
 
       {report && active && (
         <section aria-label="Emails by hiring manager" className="mt-8">
-          <div
-            role="tablist"
-            aria-label="Hiring managers"
-            className="relative z-10 -mb-px flex flex-wrap items-end gap-x-1 gap-y-2 px-2"
-          >
-            {tabs.map((t, i) => {
-              const on = i === activeIndex;
-              const isLook = t.list === null;
-              return (
-                <button
-                  key={t.key}
-                  id={tabId(i)}
-                  type="button"
-                  role="tab"
-                  aria-selected={on}
-                  aria-controls={on ? panelId : undefined}
-                  tabIndex={on ? 0 : -1}
-                  onClick={() => setSelected(t.key)}
-                  onKeyDown={(e) => onTabKey(e, i)}
-                  className={[
-                    'flex items-center gap-2 rounded-t-lg border px-4 font-semibold whitespace-nowrap focus-visible:-outline-offset-4',
-                    isLook ? 'sm:ml-auto' : '',
-                    on
-                      ? 'border-rule border-b-sheet bg-sheet pt-3 pb-3 text-ink'
-                      : 'mb-px border-transparent bg-desk-deep pt-2.5 pb-2.5 text-steel hover:bg-[#e2e8ee] hover:text-ink',
-                  ].join(' ')}
-                >
-                  {isLook && t.count > 0 && <span aria-hidden="true" className="size-2.5 rounded-full bg-hivis-400" />}
-                  <span>
-                    {t.label} <span className="font-normal tabular-nums">({t.count.toLocaleString('en-US')})</span>
-                  </span>
-                </button>
-              );
-            })}
+          <div className="relative z-10 -mb-px">
+            {/* No scrollbar: it would sit between the tabs and the panel. Arrow keys, a click on a part-hidden tab,
+                a swipe or Shift+wheel scroll the strip. */}
+            <div
+              ref={stripRef}
+              role="tablist"
+              aria-label="Hiring managers"
+              onScroll={measureStrip}
+              className="relative flex items-end gap-x-1 overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {tabs.map((t, i) => {
+                const on = i === activeIndex;
+                const isLook = t.list === null;
+                return (
+                  <button
+                    key={t.key}
+                    id={tabId(i)}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    aria-controls={on ? panelId : undefined}
+                    tabIndex={on ? 0 : -1}
+                    onClick={(e) => {
+                      setSelected(t.key);
+                      revealTab(e.currentTarget);
+                    }}
+                    onKeyDown={(e) => onTabKey(e, i)}
+                    className={[
+                      'flex shrink-0 items-center gap-2 rounded-t-lg border px-4 font-semibold whitespace-nowrap focus-visible:-outline-offset-4',
+                      isLook ? 'sm:ml-auto' : '',
+                      on
+                        ? 'border-rule border-b-sheet bg-sheet pt-3 pb-3 text-ink'
+                        : 'mb-px border-transparent bg-desk-deep pt-2.5 pb-2.5 text-steel hover:bg-[#e2e8ee] hover:text-ink',
+                    ].join(' ')}
+                  >
+                    {isLook && t.count > 0 && <span aria-hidden="true" className="size-2.5 rounded-full bg-hivis-400" />}
+                    <span>
+                      {t.label} <span className="font-normal tabular-nums">({t.count.toLocaleString('en-US')})</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {/* Fades over the strip's ends while more tabs are out of sight. They stop 1 px short of the bottom,
+                where the strip overlaps the panel's top border. */}
+            {more.left && (
+              <div aria-hidden="true" className="pointer-events-none absolute top-0 bottom-px left-0 w-8 bg-linear-to-r from-desk" />
+            )}
+            {more.right && (
+              <div aria-hidden="true" className="pointer-events-none absolute top-0 right-0 bottom-px w-8 bg-linear-to-l from-desk" />
+            )}
           </div>
           <div
             role="tabpanel"

@@ -40,11 +40,12 @@ test('sample file: summary and one tab per hiring manager', async ({ page }) => 
       '47 rows read: 1 duplicate removed, 2 conflicting rows merged, 21 stuck, 5 with no date, 5 need a look, 9 on track, 4 closed',
     ),
   ).toBeVisible();
+  // Each tab counts everyone its email lists (stuck, and with no status date): 14 + 6 + 6 = 21 stuck + 5 with no date.
   const tabs = page.getByRole('tab');
   await expect(tabs).toHaveText([
-    /Dana Wu \(12\)/,
-    /Mike Torres \(4\)/,
-    /Unassigned \(5\)/,
+    /Dana Wu \(14\)/,
+    /Mike Torres \(6\)/,
+    /Unassigned \(6\)/,
     /Needs a look \(5\)/,
   ]);
   await showPreview(page);
@@ -111,7 +112,7 @@ test('Download .eml saves dana-wu.eml', async ({ page }) => {
   const text = part('text/plain');
   const html = part('text/html');
   expect(to).toBe('dana.wu@example.com');
-  expect(subject).toBe('Stuck candidates: 12 to follow up (as of Mon 30 Nov 2026)');
+  expect(subject).toBe('Stuck candidates: 12 to follow up, 2 to check (as of Mon 30 Nov 2026)');
   expect(text).toMatch(/^Hi Dana,\r\n/);
   expect(text).toContain('Kai Lopez');
   expect(text).not.toContain('Thanks,');
@@ -135,6 +136,98 @@ test('stale file: warns, and one click uses the newest date in the file', async 
   await expect(useNewest).toBeVisible();
   await useNewest.click();
   await expect(page.getByLabel('Counting days up to')).toHaveValue(AS_OF);
+  // The button goes away with the warning, so focus moves to the date it set, not back to the top of the page.
+  await expect(useNewest).toBeHidden();
+  await expect(page.getByLabel('Counting days up to')).toBeFocused();
+});
+
+// A mailto link holds about 1,800 characters. Mike's email on 30 Nov fits; Dana's does not.
+test('Open in email app: the whole email when it fits, otherwise copies it and opens a short draft', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await load(page, 'public/samples/sample-export.csv');
+  const link = page.getByRole('link', { name: 'Open in email app' });
+  const status = page.getByRole('tabpanel').getByRole('status');
+  const parse = (href: string) => {
+    const q = new URLSearchParams(href.slice(href.indexOf('?') + 1));
+    return { to: href.slice('mailto:'.length, href.indexOf('?')), subject: q.get('subject'), body: q.get('body') ?? '' };
+  };
+
+  // Fits: the link carries the whole email, and the page says what happened.
+  await page.getByRole('tab', { name: /Mike Torres/ }).click();
+  await page.getByLabel('To', { exact: true }).fill('mike.torres@example.com');
+  const mike = parse((await link.getAttribute('href'))!);
+  expect(mike.to).toBe('mike.torres@example.com');
+  expect(mike.subject).toBe('Stuck candidates: 4 to follow up, 2 to check (as of Mon 30 Nov 2026)');
+  expect(mike.body).toMatch(/^Hi Mike,\n\nThese candidates are stuck as of Mon 30 Nov 2026/);
+  expect(mike.body).toContain("No status date, so we can't tell how long.");
+  await link.click();
+  await expect(status).toHaveText("Opening your email app. If it doesn't open, use Download .eml.");
+
+  // Too long: the link opens a short draft (To, Subject, one line), and a click copies the whole email first.
+  await page.getByRole('tab', { name: /Dana Wu/ }).click();
+  await page.getByLabel('To', { exact: true }).fill('dana.wu@example.com');
+  const dana = parse((await link.getAttribute('href'))!);
+  expect(dana).toEqual({
+    to: 'dana.wu@example.com',
+    subject: 'Stuck candidates: 12 to follow up, 2 to check (as of Mon 30 Nov 2026)',
+    body: "Paste the list here. It's already copied.",
+  });
+  await expect(page.getByText('Too long for this button')).toHaveCount(0);
+  await link.click();
+  await expect(status).toHaveText("Copied. Paste it into the new email. If your email app doesn't open, use Download .eml.");
+  await expect(page).toHaveURL('/');
+
+  // The clipboard holds the same rich copy as Copy email: the HTML with its table, and the plain text.
+  const copied = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    const read = async (type: string) => (item.types.includes(type) ? (await item.getType(type)).text() : null);
+    return { html: await read('text/html'), text: await read('text/plain') };
+  });
+  // The Windows clipboard stores line breaks as CRLF.
+  copied.text = copied.text?.replace(/\r\n/g, '\n') ?? null;
+  expect(copied.text).toMatch(/^Hi Dana,\n\nThese candidates are stuck as of Mon 30 Nov 2026, longest wait first:/);
+  expect(copied.text).toContain('Kai Lopez');
+  expect(copied.html).toContain('<table');
+  expect(copied.html).toContain('Kai Lopez');
+});
+
+test('keyboard: the email preview shows a focus ring when tabbed to', async ({ page }) => {
+  await load(page, 'public/samples/sample-export.csv');
+  const frame = page.locator('iframe[title^="Email preview"]');
+  await expect(frame).toHaveCSS('outline-style', 'none');
+  await page.getByRole('button', { name: 'Download .eml' }).focus();
+  await page.keyboard.press('Tab');
+  expect(await frame.evaluate((el) => document.activeElement === el)).toBe(true);
+  // The page's focus style: a 3 px workwear-blue outline, 2 px out.
+  await expect(frame).toHaveCSS('outline', '3px solid rgb(29, 78, 122)');
+  await expect(frame).toHaveCSS('outline-offset', '2px');
+  await page.keyboard.press('Shift+Tab');
+  await expect(frame).toHaveCSS('outline-style', 'none');
+});
+
+test('narrow screen: the tabs stay in one row, joined to the panel, and scroll sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await load(page, 'public/samples/sample-export.csv');
+  const strip = page.getByRole('tablist');
+  const tabs = page.getByRole('tab');
+  const bottoms = () => tabs.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom));
+  const panelTop = () => page.getByRole('tabpanel').evaluate((el) => el.getBoundingClientRect().top);
+
+  // One row: every tab ends on the same line, the selected one 1 px lower, over the panel's top border.
+  const b = await bottoms();
+  expect(Math.max(...b) - Math.min(...b)).toBeCloseTo(1, 1);
+  expect(b[0]).toBeCloseTo((await panelTop()) + 1, 1);
+  expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+
+  // The keyboard still works: End selects Needs a look, the last tab, and scrolls it fully into view.
+  await tabs.first().focus();
+  await page.keyboard.press('End');
+  const look = page.getByRole('tab', { name: /Needs a look/ });
+  await expect(look).toBeFocused();
+  await expect(look).toHaveAttribute('aria-selected', 'true');
+  const [s, l] = [(await strip.boundingBox())!, (await look.boundingBox())!];
+  expect(l.x + l.width).toBeLessThanOrEqual(s.x + s.width);
+  expect((await bottoms()).at(-1)).toBeCloseTo((await panelTop()) + 1, 1);
 });
 
 // The preview shows CSV values, and allow-same-origin lets the page measure it. Two guards keep that safe:

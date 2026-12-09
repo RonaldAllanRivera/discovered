@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { buildEmail, toEml, toMailto, type IsoDate, type ManagerList } from '@/core';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { buildEmail, toEml, toMailto, toShortMailto, type IsoDate, type ManagerList } from '@/core';
 import { copyRichText, downloadFile } from '@/lib/browser';
 
-const TOO_LONG = 'Too long for this button: use Copy email';
+const COPY_FAILED = "This browser wouldn't copy. Use Download .eml instead.";
 
 interface Props {
   list: ManagerList;
@@ -37,7 +37,6 @@ function fittedHeight(frame: HTMLIFrameElement): number | null {
 
 export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
   const toId = useId();
-  const hintId = useId();
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(MIN_PREVIEW);
@@ -63,10 +62,36 @@ export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
     };
   }, [fit]);
 
+  // The preview takes keyboard focus, so a long email can scroll inside it. Chrome gives a focused iframe
+  // neither :focus nor :focus-visible, so its focus ring follows the email's own focus events instead:
+  // shown when the preview is reached with the keyboard, not when it is clicked.
+  const [ring, setRing] = useState(false);
+  const listening = useRef<AbortController | null>(null);
+  const watchFocus = useCallback(() => {
+    listening.current?.abort();
+    const win = frameRef.current?.contentWindow;
+    const doc = frameRef.current?.contentDocument;
+    if (!win || !doc) return;
+    const ac = new AbortController();
+    listening.current = ac;
+    let clicked = false;
+    doc.addEventListener('pointerdown', () => {
+      clicked = true;
+    }, { capture: true, signal: ac.signal });
+    win.addEventListener('focus', () => {
+      setRing(!clicked);
+      clicked = false;
+    }, { signal: ac.signal });
+    win.addEventListener('blur', () => setRing(false), { signal: ac.signal });
+  }, []);
+  useEffect(() => () => listening.current?.abort(), []);
+
   const base = useMemo(() => buildEmail(list, asOf), [list, asOf]);
   const address = cleanAddress(to);
   const draft = useMemo(() => ({ ...base, to: address }), [base, address]);
-  const mailto = useMemo(() => toMailto(draft), [draft]);
+  // The whole email when it fits in a mailto link; otherwise To and Subject, with a line asking to paste the list.
+  const fullMailto = useMemo(() => toMailto(draft), [draft]);
+  const mailto = useMemo(() => fullMailto ?? toShortMailto(draft), [fullMailto, draft]);
   const who = list.isUnassigned ? 'candidates with no hiring manager' : list.manager;
 
   const copy = async () => {
@@ -74,19 +99,33 @@ export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
       await copyRichText(draft.html, draft.text);
       setNote({ ok: true, text: 'Copied. Paste it into a new email.' });
     } catch {
-      setNote({ ok: false, text: "This browser wouldn't copy. Use Download .eml instead." });
+      setNote({ ok: false, text: COPY_FAILED });
     }
   };
   const download = () => {
     downloadFile(draft.fileName, toEml(draft), 'message/rfc822');
     setNote({ ok: true, text: `Saved ${draft.fileName}. Open it to send from your email app.` });
   };
-  const open = () => {
-    if (mailto) window.location.assign(mailto);
+  const open = async (e: MouseEvent<HTMLAnchorElement>) => {
+    if (fullMailto) {
+      // The link opens the email app with the whole email in it.
+      setNote({ ok: true, text: "Opening your email app. If it doesn't open, use Download .eml." });
+      return;
+    }
+    // Too long for a link: copy the whole email first (as Copy email does), then open a new email to paste it into.
+    e.preventDefault();
+    try {
+      await copyRichText(draft.html, draft.text);
+    } catch {
+      setNote({ ok: false, text: COPY_FAILED });
+      return;
+    }
+    window.location.assign(mailto);
+    setNote({ ok: true, text: "Copied. Paste it into the new email. If your email app doesn't open, use Download .eml." });
   };
 
   const secondary =
-    'rounded-md border border-rule-strong bg-sheet px-4 py-2.5 font-semibold text-ink hover:border-workwear hover:bg-workwear-tint disabled:cursor-not-allowed disabled:border-rule disabled:bg-tray disabled:text-steel';
+    'rounded-md border border-rule-strong bg-sheet px-4 py-2.5 font-semibold text-ink hover:border-workwear hover:bg-workwear-tint';
 
   return (
     <div>
@@ -131,16 +170,9 @@ export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
         >
           Copy email
         </button>
-        <button
-          type="button"
-          onClick={open}
-          disabled={!mailto}
-          title={mailto ? undefined : TOO_LONG}
-          aria-describedby={mailto ? undefined : hintId}
-          className={secondary}
-        >
+        <a href={mailto} onClick={open} className={secondary}>
           Open in email app
-        </button>
+        </a>
         <button type="button" onClick={download} className={secondary}>
           Download .eml
         </button>
@@ -155,11 +187,6 @@ export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
           )}
           {note?.text}
         </p>
-        {!mailto && (
-          <p id={hintId} className="basis-full text-sm text-steel">
-            {TOO_LONG}
-          </p>
-        )}
       </div>
 
       <div className="rounded-b-lg bg-tray px-3 py-4 sm:px-6 sm:py-6">
@@ -167,10 +194,13 @@ export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
           ref={frameRef}
           sandbox="allow-same-origin"
           srcDoc={`<!DOCTYPE html>${draft.html}`}
-          onLoad={fit}
+          onLoad={() => {
+            fit();
+            watchFocus();
+          }}
           title={`Email preview for ${who}`}
           style={{ height }}
-          className="block w-full rounded-md border border-rule bg-white p-3 shadow-[0_1px_2px_rgba(21,34,46,0.06),0_10px_28px_-14px_rgba(21,34,46,0.25)] sm:p-5"
+          className={`block w-full rounded-md border border-rule bg-white p-3 shadow-[0_1px_2px_rgba(21,34,46,0.06),0_10px_28px_-14px_rgba(21,34,46,0.25)] sm:p-5${ring ? ' outline-3 outline-offset-2 outline-workwear' : ''}`}
         />
       </div>
     </div>

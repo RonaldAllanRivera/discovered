@@ -5,6 +5,8 @@ import { STATUS_LABELS } from './statuses';
 const NO_DATE_HEADER = "No status date, so we can't tell how long. Please check these in Discovered:";
 const UNASSIGNED_HEADER = "These candidates have no hiring manager in Discovered, so they are not on anyone's list. Assign a manager, then follow up:";
 const MAILTO_LIMIT = 1800;
+// The whole body of the short mailto link, used when the email is too long for one. The page copies the email first.
+const PASTE_LINE = "Paste the list here. It's already copied.";
 
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -20,15 +22,22 @@ function daysText(n: number | null): string {
   return n === null ? '' : `${n} ${n === 1 ? 'day' : 'days'}`;
 }
 
+// The number on this email's tab: everyone the email lists, stuck or with no status date.
+export function countInEmail(l: ManagerList): number {
+  return l.stuck.length + l.noDate.length;
+}
+
 function buildSubject(l: ManagerList, asOf: string): string {
   // 1,529, written the same way as the page's tabs and summary line.
   const s = l.stuck.length.toLocaleString('en-US');
-  if (l.stuck.length > 0) {
-    return l.isUnassigned
-      ? `Candidates with no hiring manager: ${s} stuck (as of ${asOf})`
-      : `Stuck candidates: ${s} to follow up (as of ${asOf})`;
-  }
   const noDate = l.noDate.length.toLocaleString('en-US');
+  if (l.stuck.length > 0) {
+    // The tab counts both kinds, so the subject names both.
+    const check = l.noDate.length > 0 ? `, ${noDate} to check` : '';
+    return l.isUnassigned
+      ? `Candidates with no hiring manager: ${s} stuck${check} (as of ${asOf})`
+      : `Stuck candidates: ${s} to follow up${check} (as of ${asOf})`;
+  }
   if (l.noDate.length > 0) return `Candidates to check: ${noDate} with no status date (as of ${asOf})`;
   return `No stuck candidates this week (as of ${asOf})`;
 }
@@ -72,19 +81,22 @@ const P = 'margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:14
 const TH = 'border:1px solid #cccccc;background-color:#f0f0f0;padding:6px 8px;text-align:left;font-family:Arial,Helvetica,sans-serif;font-size:13px;';
 const TD = 'border:1px solid #cccccc;padding:6px 8px;vertical-align:top;font-family:Arial,Helvetica,sans-serif;font-size:13px;';
 
-function htmlTable(items: ReportItem[]): string {
-  const head = ['Candidate', 'Job', 'Status', 'Days', 'Why', 'Next action'].map((h) => `<th style="${TH}">${escapeHtml(h)}</th>`).join('');
+// Every table is full width, so the stuck and no-date tables line up. The no-date table has no Days column:
+// it would always be blank.
+function htmlTable(items: ReportItem[], withDays: boolean): string {
+  const heads = withDays ? ['Candidate', 'Job', 'Status', 'Days', 'Why', 'Next action'] : ['Candidate', 'Job', 'Status', 'Why', 'Next action'];
+  const head = heads.map((h) => `<th style="${TH}">${escapeHtml(h)}</th>`).join('');
   const rows = items
     .map((it) => {
       const why = [it.reason, ...it.app.notes.map((n) => `Note: ${n.text}`)].map(escapeHtml).join('<br>');
       const cells = [
         escapeHtml(it.app.name), escapeHtml(it.app.job), escapeHtml(statusText(it)),
-        it.days === null ? '' : String(it.days), why, escapeHtml(it.action),
+        ...(withDays ? [it.days === null ? '' : String(it.days)] : []), why, escapeHtml(it.action),
       ];
       return `<tr>${cells.map((c) => `<td style="${TD}">${c}</td>`).join('')}</tr>`;
     })
     .join('');
-  return `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 16px 0;"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0 0 16px 0;"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function buildHtml(l: ManagerList, asOf: string): string {
@@ -92,11 +104,11 @@ function buildHtml(l: ManagerList, asOf: string): string {
   const first = l.manager.trim().split(/\s+/)[0] ?? '';
   const out: string[] = [p(l.isUnassigned || !first ? 'Hi,' : `Hi ${first},`)];
   if (l.stuck.length > 0) {
-    out.push(p(l.isUnassigned ? UNASSIGNED_HEADER : `These candidates are stuck as of ${asOf}, longest wait first:`), htmlTable(l.stuck));
+    out.push(p(l.isUnassigned ? UNASSIGNED_HEADER : `These candidates are stuck as of ${asOf}, longest wait first:`), htmlTable(l.stuck, true));
   } else if (!l.isUnassigned) {
     out.push(p(`No candidates are stuck as of ${asOf}.`));
   }
-  if (l.noDate.length > 0) out.push(p(NO_DATE_HEADER), htmlTable(l.noDate));
+  if (l.noDate.length > 0) out.push(p(NO_DATE_HEADER), htmlTable(l.noDate, false));
   return `<div>${out.join('')}</div>`;
 }
 
@@ -152,8 +164,18 @@ export function toEml(d: EmailDraft): string {
   return lines.join('\r\n');
 }
 
-export function toMailto(d: EmailDraft): string | null {
+function mailto(d: EmailDraft, body: string): string {
   const to = encodeURIComponent(d.to).replace(/%40/g, '@');
-  const url = `mailto:${to}?subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.text)}`;
+  return `mailto:${to}?subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(body)}`;
+}
+
+// The whole email as a mailto link, or null when it is too long for email apps to accept.
+export function toMailto(d: EmailDraft): string | null {
+  const url = mailto(d, d.text);
   return url.length > MAILTO_LIMIT ? null : url;
+}
+
+// For an email too long for toMailto: To and Subject filled in, and one line asking to paste the list.
+export function toShortMailto(d: EmailDraft): string {
+  return mailto(d, PASTE_LINE);
 }

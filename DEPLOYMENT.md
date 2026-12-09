@@ -46,7 +46,7 @@ Do this after the first deploy, and after any change you are unsure about.
 1. **Try the sample file**. Loads a made-up export that ships with the site. Why it matters: you can test the live site without any real candidate data.
 2. **Counting days up to**. Set it to 30 Nov 2026. The sample's newest date is Mon 30 Nov 2026, so the page shows a yellow box with a **Use Mon 30 Nov 2026** button that does it for you. Why it matters: the numbers in 3 and 4 are counted up to that date; with today's date they come out different.
 3. **The summary line**. It must read exactly: *47 rows read: 1 duplicate removed, 2 conflicting rows merged, 21 stuck, 5 with no date, 5 need a look, 9 on track, 4 closed*. Why it matters: these are the hand-counted totals the unit tests check, so a match means the live site runs the same rules as the tests.
-4. **The tabs**. They must read **Dana Wu (12)**, **Mike Torres (4)**, **Unassigned (5)** and **Needs a look (5)**. Why it matters: one tab per hiring manager is the whole point of the tool, and these counts are pinned by the browser tests too.
+4. **The tabs**. They must read **Dana Wu (14)**, **Mike Torres (6)**, **Unassigned (6)** and **Needs a look (5)**. Each number counts everyone in that tab's email, so the first three add up to the summary's 21 stuck plus 5 with no date. Why it matters: one tab per hiring manager is the whole point of the tool, and these counts are pinned by the browser tests too.
 
 If all four match, the deployment is good.
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildEmail, toEml, toMailto, escapeHtml } from '../../src/core/email';
+import { buildEmail, countInEmail, toEml, toMailto, toShortMailto, escapeHtml } from '../../src/core/email';
 import type { Application, ManagerList, ReportItem } from '../../src/core/types';
 
 const ASOF = '2026-11-30';
@@ -38,6 +38,31 @@ describe('buildEmail subject', () => {
       .toBe('Candidates with no hiring manager: 1,529 stuck (as of Mon 30 Nov 2026)');
     expect(buildEmail(list([], many.map(() => noDateItem())), ASOF).subject)
       .toBe('Candidates to check: 1,529 with no status date (as of Mon 30 Nov 2026)');
+    const both = list(many, Array.from({ length: 1200 }, () => noDateItem()));
+    expect(buildEmail(both, ASOF).subject).toBe('Stuck candidates: 1,529 to follow up, 1,200 to check (as of Mon 30 Nov 2026)');
+  });
+  // The tab counts everyone the email lists, so when the email has both kinds the subject names both.
+  it('stuck and no-date: names both', () => {
+    const twelve = Array.from({ length: 12 }, () => item());
+    const two = [noDateItem(), noDateItem({ name: 'Bo' })];
+    expect(buildEmail(list(twelve, two), ASOF).subject).toBe('Stuck candidates: 12 to follow up, 2 to check (as of Mon 30 Nov 2026)');
+  });
+  it('unassigned, stuck and no-date: names both', () => {
+    const five = Array.from({ length: 5 }, () => item());
+    expect(buildEmail(list(five, [noDateItem()], 'Unassigned', true), ASOF).subject)
+      .toBe('Candidates with no hiring manager: 5 stuck, 1 to check (as of Mon 30 Nov 2026)');
+  });
+  it('unassigned, only no-date', () =>
+    expect(buildEmail(list([], [noDateItem()], 'Unassigned', true), ASOF).subject)
+      .toBe('Candidates to check: 1 with no status date (as of Mon 30 Nov 2026)'));
+});
+
+// The number on a manager's or the Unassigned tab: everyone that tab's email lists.
+describe('countInEmail', () => {
+  it('counts stuck and no-date candidates', () => {
+    expect(countInEmail(list([item(), item()], [noDateItem()]))).toBe(3);
+    expect(countInEmail(list([], [noDateItem()], 'Unassigned', true))).toBe(1);
+    expect(countInEmail(list([]))).toBe(0);
   });
 });
 
@@ -98,6 +123,25 @@ describe('buildEmail misc', () => {
     expect(h).toContain('<table');
   });
   it('escapeHtml', () => expect(escapeHtml('<"&\'>')).toBe('&lt;&quot;&amp;&#39;&gt;'));
+  // Both tables span the email's width, so their edges line up. The no-date table has no Days column:
+  // those candidates have no days to show.
+  it('html tables: full width, and no Days column for no-date candidates', () => {
+    const h = buildEmail(list([item()], [noDateItem()]), ASOF).html;
+    const tables = h.split('<table').slice(1);
+    expect(tables).toHaveLength(2);
+    const heads = tables.map((t) => [...t.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]));
+    expect(heads[0]).toEqual(['Candidate', 'Job', 'Status', 'Days', 'Why', 'Next action']);
+    expect(heads[1]).toEqual(['Candidate', 'Job', 'Status', 'Why', 'Next action']);
+    const rowCells = (t: string) => (t.split('<tbody>')[1].match(/<td /g) ?? []).length;
+    expect(rowCells(tables[0])).toBe(6);
+    expect(rowCells(tables[1])).toBe(5);
+    expect(tables[1]).toContain('>Status date is blank<');
+    for (const t of tables) {
+      const open = t.slice(0, t.indexOf('>'));
+      expect(open).toContain('width="100%"');
+      expect(open).toContain('width:100%');
+    }
+  });
   it('html ends right after its content, with no sign-off', () => {
     const withTable = buildEmail(list([item()]), ASOF).html;
     expect(withTable.endsWith('</table></div>')).toBe(true);
@@ -157,5 +201,28 @@ describe('toMailto', () => {
     const body = decodeURIComponent(m.slice(m.indexOf('&body=') + 6));
     expect(body.endsWith('Next: Record the result: offer or reject\n')).toBe(true);
     expect(body).not.toContain('Thanks,');
+  });
+});
+
+// When the whole email is too long for a mailto link, the page copies it and opens a new email
+// with only To, Subject and one line asking to paste the list.
+describe('toShortMailto', () => {
+  const long = buildEmail(list(Array.from({ length: 40 }, () => item())), ASOF, 'dana@example.com');
+  const parse = (m: string) => {
+    const q = new URLSearchParams(m.slice(m.indexOf('?') + 1).replace(/\+/g, '%2B'));
+    return { to: decodeURIComponent(m.slice('mailto:'.length, m.indexOf('?'))), subject: q.get('subject'), body: q.get('body') };
+  };
+  it('fills To and Subject, with a one-line body asking to paste the list', () => {
+    const m = toShortMailto(long);
+    expect(m.startsWith('mailto:dana@example.com?subject=')).toBe(true);
+    expect(parse(m)).toEqual({ to: 'dana@example.com', subject: long.subject, body: "Paste the list here. It's already copied." });
+  });
+  it('is short enough for any email app, however long the list', () => {
+    expect(toMailto(long)).toBeNull();
+    expect(toShortMailto(long).length).toBeLessThan(400);
+  });
+  it('blank To', () => {
+    const m = toShortMailto(buildEmail(list([item()]), ASOF));
+    expect(m.startsWith('mailto:?subject=')).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import type { Application, Evaluation, IsoDate, Rules } from './types';
-import { daysBetween, formatDateShort } from './dates';
+import { daysBetween, formatDate, formatDateShort } from './dates';
 
 const CHECK = 'Check the record in Discovered';
 
@@ -18,7 +18,7 @@ export function evaluate(app: Application, asOf: IsoDate, rules: Rules): Evaluat
   const noDate = (reason: string): Evaluation =>
     ({ outcome: 'no_date', days: null, reason, action: 'Check the status date in Discovered' });
   if (app.date === null) return noDate(app.dateProblem ?? 'No status date');
-  if (app.date > asOf) return noDate(`Date ${formatDateShort(app.date)} is after the as-of date`);
+  if (app.date > asOf) return noDate(`Date ${formatDateShort(app.date)} is after ${formatDate(asOf)}`);
   const days = daysBetween(app.date, asOf);
   const rule = rules[app.status];
   if (days >= rule.minDays) return { outcome: 'stuck', days, reason: rule.reason, action: rule.action };

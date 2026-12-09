@@ -118,6 +118,6 @@ export function formatSummary(s: Summary): string {
   const dup = s.duplicatesRemoved === 1 ? 'duplicate' : 'duplicates';
   const conf = s.conflictRowsMerged === 1 ? 'conflicting row' : 'conflicting rows';
   const look = s.needsLook === 1 ? 'needs a look' : 'need a look';
-  return `${n(s.rowsRead)} rows read: ${n(s.duplicatesRemoved)} ${dup} removed, ${n(s.conflictRowsMerged)} ${conf} merged, `
+  return `${n(s.rowsRead)} ${s.rowsRead === 1 ? 'row' : 'rows'} read: ${n(s.duplicatesRemoved)} ${dup} removed, ${n(s.conflictRowsMerged)} ${conf} merged, `
     + `${n(s.stuck)} stuck, ${n(s.noDate)} with no date, ${n(s.needsLook)} ${look}, ${n(s.onTrack)} on track, ${n(s.closed)} closed`;
 }

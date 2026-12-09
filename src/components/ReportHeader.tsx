@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { formatDate, formatSummary, type Field, type FileInfo, type Report } from '@/core';
 
 const FIELD_LABELS: Record<Field, string> = {
@@ -26,6 +27,7 @@ interface Props {
 export default function ReportHeader({ fileName, report, dateText, onDateText, onUseDate }: Props) {
   const newest = report.file?.newestDate ?? null;
   const warnings = report.file?.warnings ?? [];
+  const dateRef = useRef<HTMLInputElement>(null);
 
   return (
     <section aria-label="Summary" className="mt-8 rounded-lg border border-rule bg-sheet">
@@ -50,6 +52,7 @@ export default function ReportHeader({ fileName, report, dateText, onDateText, o
             Counting days up to
           </label>
           <input
+            ref={dateRef}
             id="as-of"
             type="date"
             value={dateText}
@@ -78,7 +81,11 @@ export default function ReportHeader({ fileName, report, dateText, onDateText, o
                 </p>
                 <button
                   type="button"
-                  onClick={() => onUseDate(newest)}
+                  onClick={() => {
+                    onUseDate(newest);
+                    // This button goes away with the warning, so keyboard focus goes to the date it just set.
+                    dateRef.current?.focus();
+                  }}
                   className="rounded-md border border-hivis-800/40 bg-sheet px-3.5 py-2 font-semibold text-hivis-800 hover:bg-hivis-50 hover:border-hivis-800"
                 >
                   Use {formatDate(newest)}

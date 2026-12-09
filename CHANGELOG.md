@@ -12,7 +12,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Web page: drop in a CSV export and get one email draft per hiring manager, plus an **Unassigned** tab and a **Needs a look** tab.
 - **Copy email**, **Open in email app** and **Download .eml** for each draft. Each manager's email address is remembered in the browser.
+- **Open in email app** works for any list. When the email is too long to pass to the email app, it copies the email first, then opens a new email with To and Subject filled in, ready to paste. A short line under the buttons says what happened.
+- Each tab's number counts everyone in its email, including candidates with no status date. When an email has both kinds, the subject names both: "12 to follow up, 2 to check".
+- Tabs that don't fit stay in one row and scroll sideways.
 - Drafts end right after the list, with no empty "Thanks," sign-off.
+- In the email, both tables are full width, and the "No status date" table has no Days column.
+- Emails to managers don't mention spreadsheet row numbers. A date after the counting date reads "Date 25 Dec 2026 is after Mon 30 Nov 2026".
+- Keyboard: after **Use** in the old-file warning, focus moves to the date it set. The email preview shows a focus ring.
 - The email preview is as tall as the email; very long lists scroll inside it.
 - The page font is IBM Plex Sans: its zero has no slash, and 1, l and I still look different.
 - A **Counting days up to** date, with a warning and a one-click fix when the file looks older than three days.

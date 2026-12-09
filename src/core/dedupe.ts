@@ -7,10 +7,11 @@ const personKey = (a: Application) =>
 const jobKey = (a: Application) => a.job.toLowerCase().replace(/\s+/g, ' ').trim();
 const statusKey = (a: Application) => a.status ?? a.statusRaw.toLowerCase();
 
+// No spreadsheet row numbers: this note can go into a hiring manager's email, and managers don't have the file.
 function describe(a: Application): string {
   const label = a.status ? STATUS_LABELS[a.status] : a.statusRaw;
   const d = a.date ? formatDateShort(a.date) : 'no date';
-  return `${label} (${d}, row ${a.rowNumber})`;
+  return `${label} (${d})`;
 }
 
 export function dedupe(apps: Application[]): { apps: Application[]; duplicatesRemoved: number; conflictRowsMerged: number } {

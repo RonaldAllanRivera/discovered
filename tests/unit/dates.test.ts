@@ -57,21 +57,21 @@ describe('parseDate: dates as Excel saves them', () => {
 
 describe('detectDateOrder', () => {
   it('detects MDY', () => expect(detectDateOrder(['11/25/2026', '2026-11-01'])).toEqual({
-    order: 'MDY', conflicting: false, reason: 'Read slash dates as month/day because "11/25/2026" can only be month/day' }));
+    order: 'MDY', conflicting: false, reason: 'Read slash dates as month/day because “11/25/2026” can only be month/day' }));
   it('detects DMY', () => expect(detectDateOrder(['25/11/2026'])).toEqual({
-    order: 'DMY', conflicting: false, reason: 'Read slash dates as day/month because "25/11/2026" can only be day/month' }));
+    order: 'DMY', conflicting: false, reason: 'Read slash dates as day/month because “25/11/2026” can only be day/month' }));
   it('assumes MDY when ambiguous', () => expect(detectDateOrder(['11/12/2026'])).toEqual({
     order: 'MDY', conflicting: false, reason: 'All slash dates could be read either way; assumed US month/day' }));
   it('flags conflicting', () => expect(detectDateOrder(['11/25/2026', '25/11/2026'])?.conflicting).toBe(true));
   it('pins conflicting reason', () => expect(detectDateOrder(['11/25/2026', '25/11/2026'])).toEqual({
-    order: 'MDY', conflicting: true, reason: 'Slash dates are mixed: "11/25/2026" can only be month/day but "25/11/2026" can only be day/month' }));
+    order: 'MDY', conflicting: true, reason: 'Slash dates are mixed: “11/25/2026” can only be month/day but “25/11/2026” can only be day/month' }));
   it('returns null without slash dates', () => expect(detectDateOrder(['2026-11-30'])).toBeNull());
   it('returns null for d-Mon-yy dates', () => expect(detectDateOrder(['12-Nov-26', '30-Nov-26'])).toBeNull());
   it('uses slash dates with a time as evidence', () => {
     expect(detectDateOrder(['11/12/2026', '25/11/2026 14:05'])).toEqual({
-      order: 'DMY', conflicting: false, reason: 'Read slash dates as day/month because "25/11/2026 14:05" can only be day/month' });
+      order: 'DMY', conflicting: false, reason: 'Read slash dates as day/month because “25/11/2026 14:05” can only be day/month' });
     expect(detectDateOrder(['11/25/2026 9:00 AM', '11/12/2026'])).toEqual({
-      order: 'MDY', conflicting: false, reason: 'Read slash dates as month/day because "11/25/2026 9:00 AM" can only be month/day' });
+      order: 'MDY', conflicting: false, reason: 'Read slash dates as month/day because “11/25/2026 9:00 AM” can only be month/day' });
     expect(detectDateOrder(['11/25/2026 9:00', '25/11/2026 14:05'])?.conflicting).toBe(true);
   });
 });

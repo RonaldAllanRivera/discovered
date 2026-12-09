@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildReport, formatSummary } from '../../src/core/report';
+import { countInEmail } from '../../src/core/email';
 import { generateLargeCsv } from '../../scripts/generate-large-csv';
 import type { Report } from '../../src/core/types';
 
@@ -16,6 +17,8 @@ function invariant(r: Report) {
   expect(r.managers.reduce((n, m) => n + m.stuck.length, 0)).toBe(s.stuck);
   expect(r.managers.reduce((n, m) => n + m.noDate.length, 0)).toBe(s.noDate);
   expect(r.needsLook.length).toBe(s.needsLook);
+  // The tabs: each manager's and the Unassigned tab's number is everyone its email lists.
+  expect(r.managers.reduce((n, m) => n + countInEmail(m), 0)).toBe(s.stuck + s.noDate);
 }
 
 describe('buildReport on the sample', () => {
@@ -28,10 +31,14 @@ describe('buildReport on the sample', () => {
     expect(formatSummary(r.summary)).toBe('47 rows read: 1 duplicate removed, 2 conflicting rows merged, 21 stuck, 5 with no date, 5 need a look, 9 on track, 4 closed');
     expect(formatSummary({ rowsRead: 12000, duplicatesRemoved: 0, conflictRowsMerged: 1, stuck: 1, noDate: 1, needsLook: 1, onTrack: 1, closed: 1 }))
       .toBe('12,000 rows read: 0 duplicates removed, 1 conflicting row merged, 1 stuck, 1 with no date, 1 needs a look, 1 on track, 1 closed');
+    expect(formatSummary({ rowsRead: 1, duplicatesRemoved: 0, conflictRowsMerged: 0, stuck: 1, noDate: 0, needsLook: 0, onTrack: 0, closed: 0 }))
+      .toBe('1 row read: 0 duplicates removed, 0 conflicting rows merged, 1 stuck, 0 with no date, 0 need a look, 0 on track, 0 closed');
   });
   it('managers', () => {
     expect(r.managers.map((m) => [m.manager, m.stuck.length, m.noDate.length])).toEqual([['Dana Wu', 12, 2], ['Mike Torres', 4, 2], ['Unassigned', 5, 1]]);
     expect(r.managers[2].isUnassigned).toBe(true);
+    // The tab numbers on 30 Nov: Dana Wu (14), Mike Torres (6), Unassigned (6). They add up to 21 stuck + 5 with no date.
+    expect(r.managers.map((m) => [m.manager, countInEmail(m)])).toEqual([['Dana Wu', 14], ['Mike Torres', 6], ['Unassigned', 6]]);
     expect(r.managers[0].stuck.slice(0, 3).map((i) => [i.app.name, i.days])).toEqual([['Kai Lopez', 20], ['Ana Kim', 19], ['Pia Patel', 19]]);
     expect(r.managers[1].stuck[0]).toMatchObject({ days: 19 });
     expect(r.managers[1].stuck[0].app.name).toBe('Kai Brown');
@@ -107,6 +114,8 @@ describe('messy files', () => {
     const r = messy('name-and-status-only.csv');
     expect(r.summary.noDate).toBe(1);
     expect(names(r)).toEqual(['Unassigned']);
+    // Its only candidate has no status date: the tab must not say (0).
+    expect(countInEmail(r.managers[0])).toBe(1);
     expect(r.file?.columns.missingOptional).toEqual(expect.arrayContaining(['manager', 'statusDate']));
     invariant(r);
   });
@@ -123,7 +132,7 @@ describe('messy files', () => {
     ].join('\r\n');
     const r = buildReport(csv, { asOf: '2026-11-30' });
     expect(r.summary).toEqual({ rowsRead: 7, duplicatesRemoved: 0, conflictRowsMerged: 0, stuck: 3, noDate: 1, needsLook: 0, onTrack: 2, closed: 1 });
-    expect(r.file?.dateOrder?.reason).toBe('Read slash dates as month/day because "11/25/2026 9:15" can only be month/day');
+    expect(r.file?.dateOrder?.reason).toBe('Read slash dates as month/day because “11/25/2026 9:15” can only be month/day');
     expect(r.managers.map((m) => [m.manager, m.stuck.map((i) => [i.app.name, i.days]), m.noDate.map((i) => [i.app.name, i.reason])])).toEqual([
       ['Dana Wu', [['Carla Example', 12], ['Kai Example', 5]], []],
       ['Mike Torres', [['Hana Example', 18]], [['Lou Example', 'Date "30-Nov" could not be read']]],
@@ -150,7 +159,7 @@ describe('messy files', () => {
       const r = buildReport(csv, { asOf: '2026-11-30' });
       expect(r.summary).toMatchObject({ rowsRead: 2, conflictRowsMerged: 1, needsLook: 1, closed: 0 });
       expect(r.needsLook.map((i) => [i.app.rowNumber, i.reason])).toEqual([[3,
-        `2 rows for this job: ${closed} (25 Nov 2026, row 3) and Offer Sent (1 Nov 2026, row 2). Check which is right in Discovered`]]);
+        `2 rows for this job: ${closed} (25 Nov 2026) and Offer Sent (1 Nov 2026). Check which is right in Discovered`]]);
       invariant(r);
     }
   });
