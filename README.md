@@ -18,7 +18,7 @@ On the page, click **Try the sample file**. The sample's newest date is Mon 30 N
 2. **Open the page and drop the file in**, or click **choose a file**.
 3. **Check the date** next to **Counting days up to**. It starts as today. If the newest date in the file is more than three days old, the page tells you and offers to count up to that date instead.
 4. **Read the summary line, then the Needs a look and Unassigned tabs.** The summary says how many rows were read and where each one went, and the numbers always add up. Needs a look and Unassigned are for you, not for a hiring manager.
-5. **Send one email per hiring manager.** Click a manager's tab, type their email address once (the page remembers it on this computer), read the draft, then click **Copy email**, **Open in email app** or **Download .eml** (a file that opens in Outlook or Apple Mail). The draft ends after the list, with no sign-off, so your email app's own signature goes underneath. Send it.
+5. **Send one email per hiring manager.** Click a manager's tab, type their email address once (the page remembers it on this computer), read the draft, then click **Copy email**, **Open in email app** or **Download .eml** (a file that opens in Outlook or Apple Mail). The draft ends after the list, with no sign-off: add your name or signature if your email app doesn't, then send it.
 
 ## What "stuck" means
 
@@ -130,6 +130,8 @@ Evidence, in [`docs/evidence/`](docs/evidence/):
 | [03-empty-file.png](docs/evidence/03-empty-file.png) | An empty file: "This file has no candidates" |
 | [04-missing-column.png](docs/evidence/04-missing-column.png) | A file with no Status column: the message names it |
 | [05-large-file.png](docs/evidence/05-large-file.png) | The 12,000-row file |
+| [06-eml-as-received.png](docs/evidence/06-eml-as-received.png) | Dana Wu's email as she would see it, read back from the downloaded .eml file |
+| [dana-wu.eml](docs/evidence/dana-wu.eml) | That .eml file, as **Download .eml** saves it |
 | [unit-tests.txt](docs/evidence/unit-tests.txt) | `npm test` output |
 | [e2e-tests.txt](docs/evidence/e2e-tests.txt) | `npm run test:e2e` output |
 | [cli-sample-output.txt](docs/evidence/cli-sample-output.txt) | The command-line version on the sample |

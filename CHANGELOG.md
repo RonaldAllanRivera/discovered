@@ -12,7 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Web page: drop in a CSV export and get one email draft per hiring manager, plus an **Unassigned** tab and a **Needs a look** tab.
 - **Copy email**, **Open in email app** and **Download .eml** for each draft. Each manager's email address is remembered in the browser.
-- Drafts end right after their content, with no empty "Thanks," (your email app adds your signature); the email preview fits the email, and very long lists scroll inside it; the page font is IBM Plex Sans, whose zero has no slash.
+- Drafts end right after the list, with no empty "Thanks," sign-off.
+- The email preview is as tall as the email; very long lists scroll inside it.
+- The page font is IBM Plex Sans: its zero has no slash, and 1, l and I still look different.
 - A **Counting days up to** date, with a warning and a one-click fix when the file looks older than three days.
 - A summary line that accounts for every row read.
 - The stuck rules from the definition of done, kept in one settings file (`src/core/rules.ts`).

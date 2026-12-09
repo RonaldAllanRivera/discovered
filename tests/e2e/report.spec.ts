@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 const AS_OF = '2026-11-30';
@@ -90,10 +91,42 @@ test('large file: 12,000 rows are read within 5 seconds', async ({ page }) => {
 test('Download .eml saves dana-wu.eml', async ({ page }) => {
   await load(page, 'public/samples/sample-export.csv');
   await page.getByRole('tab', { name: /Dana Wu/ }).click();
+  await page.getByLabel('To', { exact: true }).fill('dana.wu@example.com');
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download .eml' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('dana-wu.eml');
+
+  // Keep the file as evidence, and read it back the way an email app does.
+  const emlPath = `${EVIDENCE}/dana-wu.eml`;
+  await download.saveAs(emlPath);
+  const eml = readFileSync(emlPath, 'utf8');
+  const header = (name: string) => eml.match(new RegExp(`^${name}: (.*)\\r$`, 'm'))?.[1];
+  const part = (type: string) => {
+    const body = eml.split(`Content-Type: ${type}; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n`)[1];
+    return Buffer.from(body.split('\r\n--')[0].replace(/\r\n/g, ''), 'base64').toString('utf8');
+  };
+  const to = header('To');
+  const subject = header('Subject');
+  const text = part('text/plain');
+  const html = part('text/html');
+  expect(to).toBe('dana.wu@example.com');
+  expect(subject).toBe('Stuck candidates: 12 to follow up (as of Mon 30 Nov 2026)');
+  expect(text).toMatch(/^Hi Dana,\r\n/);
+  expect(text).toContain('Kai Lopez');
+  expect(text).not.toContain('Thanks,');
+  expect(html).toContain('Kai Lopez');
+  expect(html).not.toContain('Thanks,');
+
+  // What Dana sees when it arrives: the To and Subject lines, then the email's HTML part.
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.setContent(
+    `<!DOCTYPE html><body style="margin:0;background:#fff;font:14px Arial,Helvetica,sans-serif;color:#222">` +
+      `<div style="padding:16px 24px;border-bottom:1px solid #ddd;background:#f6f6f6">` +
+      `<div><b>To:</b> ${to}</div><div style="margin-top:6px"><b>Subject:</b> ${subject}</div></div>` +
+      `<div style="padding:20px 24px">${html}</div></body>`,
+  );
+  await page.screenshot({ path: `${EVIDENCE}/06-eml-as-received.png`, fullPage: true });
 });
 
 test('stale file: warns, and one click uses the newest date in the file', async ({ page }) => {
@@ -102,4 +135,35 @@ test('stale file: warns, and one click uses the newest date in the file', async 
   await expect(useNewest).toBeVisible();
   await useNewest.click();
   await expect(page.getByLabel('Counting days up to')).toHaveValue(AS_OF);
+});
+
+// The preview shows CSV values, and allow-same-origin lets the page measure it. Two guards keep that safe:
+// every value is escaped, and the sandbox never allows scripts. Check both, separately.
+test('preview: a CSV cell can never run script', async ({ page }) => {
+  const img = '<img src=x onerror=window.top.__ran=1>';
+  const script = '<script>window.top.__ran=1</script>';
+  const csv = [
+    'Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score',
+    `${img},ann.lee@example.com,${script},Dana Wu,Assessment Completed,2026-11-10,`,
+  ].join('\n');
+  await page.goto('/');
+  await page.locator('input[type="file"]').setInputFiles({ name: 'hostile.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  const date = page.getByLabel('Counting days up to');
+  await date.fill(AS_OF);
+  await date.blur();
+  const frame = await showPreview(page);
+
+  // Escaped: the cells show as text, not as markup.
+  const body = page.frameLocator('iframe[title^="Email preview"]').locator('body');
+  await expect(body).toContainText(img);
+  await expect(body).toContainText(script);
+
+  // Sandboxed: scripts are off, so even a script put straight into the preview does not run.
+  await expect(frame).toHaveAttribute('sandbox', 'allow-same-origin');
+  await frame.evaluate((el: HTMLIFrameElement) => {
+    const s = el.contentDocument!.createElement('script');
+    s.textContent = 'window.top.__ran = 1';
+    el.contentDocument!.body.appendChild(s);
+  });
+  expect(await page.evaluate(() => (window as unknown as { __ran?: number }).__ran)).toBeUndefined();
 });

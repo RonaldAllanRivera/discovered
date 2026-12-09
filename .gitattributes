@@ -1,2 +1,4 @@
 * text=auto eol=lf
 public/samples/messy/problems.csv -text
+# Email files keep their CRLF line endings byte for byte.
+*.eml -text
