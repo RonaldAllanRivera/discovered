@@ -30,6 +30,15 @@ describe('buildEmail subject', () => {
     expect(buildEmail(list(five, [], 'Unassigned', true), ASOF).subject)
       .toBe('Candidates with no hiring manager: 5 stuck (as of Mon 30 Nov 2026)');
   });
+  // The tabs say "Dana Wu (1,529)", so the subject writes the number the same way.
+  it('counts of 1,000 or more get a comma, like the tabs', () => {
+    const many = Array.from({ length: 1529 }, () => item());
+    expect(buildEmail(list(many), ASOF).subject).toBe('Stuck candidates: 1,529 to follow up (as of Mon 30 Nov 2026)');
+    expect(buildEmail(list(many, [], 'Unassigned', true), ASOF).subject)
+      .toBe('Candidates with no hiring manager: 1,529 stuck (as of Mon 30 Nov 2026)');
+    expect(buildEmail(list([], many.map(() => noDateItem())), ASOF).subject)
+      .toBe('Candidates to check: 1,529 with no status date (as of Mon 30 Nov 2026)');
+  });
 });
 
 describe('buildEmail text', () => {

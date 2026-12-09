@@ -21,13 +21,15 @@ function daysText(n: number | null): string {
 }
 
 function buildSubject(l: ManagerList, asOf: string): string {
-  const s = l.stuck.length;
-  if (s > 0) {
+  // 1,529, written the same way as the page's tabs and summary line.
+  const s = l.stuck.length.toLocaleString('en-US');
+  if (l.stuck.length > 0) {
     return l.isUnassigned
       ? `Candidates with no hiring manager: ${s} stuck (as of ${asOf})`
       : `Stuck candidates: ${s} to follow up (as of ${asOf})`;
   }
-  if (l.noDate.length > 0) return `Candidates to check: ${l.noDate.length} with no status date (as of ${asOf})`;
+  const noDate = l.noDate.length.toLocaleString('en-US');
+  if (l.noDate.length > 0) return `Candidates to check: ${noDate} with no status date (as of ${asOf})`;
   return `No stuck candidates this week (as of ${asOf})`;
 }
 
