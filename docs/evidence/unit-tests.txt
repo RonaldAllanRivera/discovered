@@ -1,0 +1,16 @@
+
+> stuck-candidates@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 E:/code/discovered
+
+
+ Test Files  11 passed (11)
+      Tests  111 passed (111)
+   Start at  19:38:27
+   Duration  4.72s (tests 82%, import 10%, transform 5%, worker 3%)
+
+    Isolate  11 workers spawned · ~444ms startup each (spawn + environment, per file)
+             at least ~253ms faster with isolate: false — reuses workers across files instead of one per file
+
