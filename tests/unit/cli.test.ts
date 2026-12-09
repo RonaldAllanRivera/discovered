@@ -61,10 +61,11 @@ describe('cli', () => {
   });
 
   it('prints usage for a missing file argument, bad date or unknown flag', () => {
-    for (const args of [[], ['x.csv', '--as-of', '30-11-2026'], ['x.csv', '--nope'], ['x.csv', '--as-of', '2026-02-31']]) {
+    for (const args of [[], ['x.csv', '--as-of', '30-11-2026'], ['x.csv', '--nope'], ['x.csv', '--as-of', '2026-02-31'], ['x.csv', '--as-of', '2026-13-01'], ['x.csv', '--as-of', '2026-00-10']]) {
       const r = run(...args);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain('Usage');
+      expect(r.stderr).not.toContain('RangeError');
     }
   });
 });

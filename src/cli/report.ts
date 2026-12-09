@@ -21,7 +21,9 @@ function parseArgs(argv: string[]) {
       if (v === undefined) usageExit();
       if (a === '--out') out = v;
       else {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) !== v) usageExit();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) usageExit();
+        const d = new Date(v + 'T00:00:00Z');
+        if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) usageExit();
         asOf = v;
       }
     } else if (a.startsWith('--') || file !== undefined) usageExit();
