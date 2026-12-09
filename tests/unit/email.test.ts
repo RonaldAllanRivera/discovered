@@ -40,7 +40,19 @@ describe('buildEmail text', () => {
       '1. Kai Lopez (Office Assistant): Interview Scheduled for 20 days\n   Why: No interview result recorded\n   Next: Record the result: offer or reject',
     )).toBe(true);
   });
-  it('ends with sign-off stub', () => expect(buildEmail(list([item()]), ASOF).text.endsWith('\n\nThanks,\n')).toBe(true));
+  // No sign-off: the sender's email app adds their own signature after the content.
+  it('ends right after the last candidate, with no sign-off', () => {
+    const t = buildEmail(list([item()]), ASOF).text;
+    expect(t.endsWith('   Next: Record the result: offer or reject\n')).toBe(true);
+    expect(t).not.toContain('Thanks,');
+  });
+  it('ends right after the no-date list, with no sign-off', () => {
+    const t = buildEmail(list([item()], [noDateItem({ name: 'Bo', job: '' })]), ASOF).text;
+    expect(t.endsWith('- Bo: Interview Scheduled. Status date is blank\n')).toBe(true);
+    expect(t).not.toContain('Thanks,');
+  });
+  it('ends right after "nothing stuck", with no sign-off', () =>
+    expect(buildEmail(list([]), ASOF).text.endsWith('No candidates are stuck as of Mon 30 Nov 2026.\n')).toBe(true));
   it('singular day', () => expect(buildEmail(list([item({}, { days: 1 })]), ASOF).text).toContain('for 1 day\n'));
   it('notes add lines, all kinds', () => {
     const t = buildEmail(list([item({ notes: [{ kind: 'flag', text: 'Score is low' }, { kind: 'info', text: 'FYI' }] })]), ASOF).text;
@@ -77,6 +89,14 @@ describe('buildEmail misc', () => {
     expect(h).toContain('<table');
   });
   it('escapeHtml', () => expect(escapeHtml('<"&\'>')).toBe('&lt;&quot;&amp;&#39;&gt;'));
+  it('html ends right after its content, with no sign-off', () => {
+    const withTable = buildEmail(list([item()]), ASOF).html;
+    expect(withTable.endsWith('</table></div>')).toBe(true);
+    expect(withTable).not.toContain('Thanks,');
+    const empty = buildEmail(list([]), ASOF).html;
+    expect(empty.endsWith('No candidates are stuck as of Mon 30 Nov 2026.</p></div>')).toBe(true);
+    expect(empty).not.toContain('Thanks,');
+  });
 });
 
 describe('toEml', () => {
@@ -100,6 +120,15 @@ describe('toEml', () => {
   it('base64 lines wrapped at 76', () => {
     for (const l of eml.split('\r\n')) if (/^[A-Za-z0-9+/=]{60,}$/.test(l)) expect(l.length).toBeLessThanOrEqual(76);
   });
+  it('no sign-off in either part', () => {
+    const parts = [...eml.matchAll(/base64\r\n\r\n([A-Za-z0-9+/=\r\n]+?)\r\n--/g)].map((m) =>
+      new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/\r\n/g, '')), (c) => c.charCodeAt(0))),
+    );
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).toContain('Next: Record the result: offer or reject');
+    expect(parts[1]).toContain('<table');
+    for (const p of parts) expect(p).not.toContain('Thanks,');
+  });
 });
 
 describe('toMailto', () => {
@@ -113,5 +142,11 @@ describe('toMailto', () => {
     expect(m.startsWith('mailto:dana%40example.com?subject=')).toBe(false);
     expect(m.startsWith('mailto:dana@example.com?subject=')).toBe(true);
     expect(m).toContain('&body=');
+  });
+  it('body has no sign-off', () => {
+    const m = toMailto(buildEmail(list([item()]), ASOF, 'dana@example.com'))!;
+    const body = decodeURIComponent(m.slice(m.indexOf('&body=') + 6));
+    expect(body.endsWith('Next: Record the result: offer or reject\n')).toBe(true);
+    expect(body).not.toContain('Thanks,');
   });
 });

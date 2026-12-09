@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { Atkinson_Hyperlegible_Next } from "next/font/google";
+import { IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 
-// Atkinson Hyperlegible keeps names, 1/l/I and 0/O distinct: the page is mostly names and day counts.
-const atkinson = Atkinson_Hyperlegible_Next({
-  variable: "--font-atkinson",
+// The page is mostly names and day counts. IBM Plex Sans keeps them apart: its zero is plain (no slash)
+// but narrower than O, and its capital I has serifs, so 1, l and I differ.
+const plex = IBM_Plex_Sans({
+  variable: "--font-plex",
   subsets: ["latin", "latin-ext"],
-  // Next.js has no size-matched fallback for this family yet; skip it instead of warning on every build.
-  adjustFontFallback: false,
   fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 });
 
@@ -19,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${atkinson.variable} h-full antialiased`}>
+    <html lang="en" className={`${plex.variable} h-full antialiased`}>
       <body className="min-h-full font-sans text-base text-ink">{children}</body>
     </html>
   );

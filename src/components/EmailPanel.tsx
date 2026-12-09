@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { buildEmail, toEml, toMailto, type IsoDate, type ManagerList } from '@/core';
 import { copyRichText, downloadFile } from '@/lib/browser';
 
@@ -14,18 +14,54 @@ interface Props {
 // Line breaks in the To address would let someone add extra headers to the .eml file.
 const cleanAddress = (s: string) => s.replace(/[\r\n]+/g, '').trim();
 
-// The preview is sandboxed, so the page can't measure it: size it from the number of rows
-// (measured on a laptop-width page). Very long lists scroll inside the preview.
-function previewHeight(list: ManagerList): number {
-  const rows = list.stuck.length + list.noDate.length;
-  const sections = (list.stuck.length > 0 ? 1 : 0) + (list.noDate.length > 0 ? 1 : 0);
-  return Math.min(1600, Math.max(200, 180 + sections * 45 + rows * 48));
+// The preview's height before the email has loaded, and the least it will ever be.
+// The shortest email ("Hi Dana," and "No candidates are stuck") is taller, so it still fits exactly.
+const MIN_PREVIEW = 80;
+// The most it will ever be (about 30 candidates). A longer email, such as the 12,000-row sample's,
+// scrolls inside the preview instead of making the page tens of thousands of pixels long.
+const MAX_PREVIEW = 1600;
+
+// The preview may not run scripts, but allow-same-origin lets the page read its document,
+// so the frame is made exactly as tall as the email, up to MAX_PREVIEW: no gap below it.
+function fittedHeight(frame: HTMLIFrameElement): number | null {
+  const doc = frame.contentDocument;
+  const root = doc?.documentElement;
+  // Only the fully loaded email (standards mode, from its doctype), not the blank page shown while it loads.
+  if (!doc || !root || doc.readyState !== 'complete' || doc.compatMode !== 'CSS1Compat') return null;
+  // In standards mode the html box is exactly the email's height, body margins included.
+  const email = root.getBoundingClientRect().height;
+  // Padding, border, and a sideways scrollbar on a narrow screen, around the frame's view.
+  const around = frame.offsetHeight - root.clientHeight;
+  return Math.min(MAX_PREVIEW, Math.max(MIN_PREVIEW, Math.ceil(email) + around));
 }
 
 export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
   const toId = useId();
   const hintId = useId();
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = useState(MIN_PREVIEW);
+
+  // Runs when each draft loads into the preview, and when the preview's width changes and the email rewraps.
+  const fit = useCallback(() => {
+    const h = frameRef.current && fittedHeight(frameRef.current);
+    if (h) setHeight(h);
+  }, []);
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame || typeof ResizeObserver === 'undefined') return;
+    let raf = 0;
+    // Measure on the next frame, so the new height doesn't change the size being observed mid-callback.
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(fit);
+    });
+    observer.observe(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+    };
+  }, [fit]);
 
   const base = useMemo(() => buildEmail(list, asOf), [list, asOf]);
   const address = cleanAddress(to);
@@ -72,7 +108,7 @@ export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
               inputMode="email"
               autoComplete="email"
               spellCheck={false}
-              placeholder="manager@company.com"
+              placeholder="manager@example.com"
               value={to}
               onChange={(e) => {
                 onToChange(e.target.value.replace(/[\r\n]+/g, ''));
@@ -128,10 +164,12 @@ export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
 
       <div className="rounded-b-lg bg-tray px-3 py-4 sm:px-6 sm:py-6">
         <iframe
-          sandbox=""
-          srcDoc={draft.html}
+          ref={frameRef}
+          sandbox="allow-same-origin"
+          srcDoc={`<!DOCTYPE html>${draft.html}`}
+          onLoad={fit}
           title={`Email preview for ${who}`}
-          style={{ height: previewHeight(list) }}
+          style={{ height }}
           className="block w-full rounded-md border border-rule bg-white p-3 shadow-[0_1px_2px_rgba(21,34,46,0.06),0_10px_28px_-14px_rgba(21,34,46,0.25)] sm:p-5"
         />
       </div>

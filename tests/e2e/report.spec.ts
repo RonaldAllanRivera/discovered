@@ -13,10 +13,23 @@ async function load(page: Page, file: string, asOf: string | null = AS_OF) {
 }
 
 // Chrome does not paint an off-screen sandboxed iframe, so bring the preview into view first.
+// Then wait until the preview is exactly as tall as the email (no gap below it, no scrollbar inside it),
+// or, for an email too long for that, until it has stopped at its 1,600 px maximum.
+const MAX_PREVIEW = 1600;
 async function showPreview(page: Page) {
   const frame = page.locator('iframe[title^="Email preview"]');
   await expect(page.frameLocator('iframe[title^="Email preview"]').locator('p').first()).toBeVisible();
   await frame.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      frame.evaluate((el: HTMLIFrameElement, max: number) => {
+        const root = el.contentDocument!.documentElement;
+        if (el.offsetHeight === max) return 'at max';
+        return Math.floor(root.clientHeight - root.getBoundingClientRect().height) === 0 ? 'fits' : 'not yet';
+      }, MAX_PREVIEW),
+    )
+    .not.toBe('not yet');
+  return frame;
 }
 
 test('sample file: summary and one tab per hiring manager', async ({ page }) => {
@@ -34,6 +47,8 @@ test('sample file: summary and one tab per hiring manager', async ({ page }) => 
     /Needs a look \(5\)/,
   ]);
   await showPreview(page);
+  // No empty sign-off: the email app adds the sender's own signature.
+  await expect(page.frameLocator('iframe[title^="Email preview"]').locator('body')).not.toContainText('Thanks,');
   await page.screenshot({ path: `${EVIDENCE}/01-sample-file.png`, fullPage: true });
 });
 
@@ -65,7 +80,10 @@ test('large file: 12,000 rows are read within 5 seconds', async ({ page }) => {
   await page.getByLabel('Counting days up to').fill(AS_OF);
   await page.getByLabel('Counting days up to').blur();
   await expect(page.getByText('12,000 rows read')).toBeVisible();
-  await showPreview(page);
+  const frame = await showPreview(page);
+  // This email lists about 1,600 candidates, so the preview stops at its maximum and scrolls inside;
+  // the page itself stays a normal length.
+  expect(await frame.evaluate((el: HTMLIFrameElement) => el.offsetHeight)).toBe(MAX_PREVIEW);
   await page.screenshot({ path: `${EVIDENCE}/05-large-file.png`, fullPage: true });
 });
 

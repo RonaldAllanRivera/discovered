@@ -62,7 +62,8 @@ function buildText(l: ManagerList, asOf: string): string {
         .join('\n'),
     );
   }
-  return parts.join('\n\n') + '\n\nThanks,\n';
+  // No sign-off: the sender's email app adds their own signature.
+  return parts.join('\n\n') + '\n';
 }
 
 const P = 'margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222222;';
@@ -94,7 +95,6 @@ function buildHtml(l: ManagerList, asOf: string): string {
     out.push(p(`No candidates are stuck as of ${asOf}.`));
   }
   if (l.noDate.length > 0) out.push(p(NO_DATE_HEADER), htmlTable(l.noDate));
-  out.push(p('Thanks,'));
   return `<div>${out.join('')}</div>`;
 }
 
