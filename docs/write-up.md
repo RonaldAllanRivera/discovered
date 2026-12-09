@@ -1,0 +1,69 @@
+# Write-up: stuck candidates
+
+The exercise: take a weekly applicant CSV export and produce each hiring manager's "stuck candidates" list (why stuck, days stuck, next action), ready to send. The result is a web page and a command-line version that share one rules engine. This page points to everything in the submission and explains how I worked with the coding agent.
+
+A live version is linked here once it's deployed. <!-- LIVE_URL -->
+
+## What to read
+
+| What | Where |
+|---|---|
+| What the tool does and how to run it | [README](../README.md) |
+| The definition of done: the rules, how messy data is handled, what's not in v1, and the nine customer questions | [definition-of-done.md](definition-of-done.md) |
+| Evidence: screenshots of the sample, messy, empty, missing-column and 12,000-row files, plus test and command-line output | [evidence/](evidence/) |
+| What I would build next, and what could be reused across the 200 customers | [next-steps-and-reuse.md](next-steps-and-reuse.md) |
+| The build plan: 12 tasks in waves | [plans/2026-12-09-stuck-candidates-v1.md](plans/2026-12-09-stuck-candidates-v1.md) |
+| What changed, by version | [CHANGELOG](../CHANGELOG.md) |
+
+## The customer questions
+
+The definition of done ends with nine questions for the customer. I sent them to Discovered once, on 9 Dec 2026. The build doesn't wait for the answers: it follows the assumption written next to each question. If an answer changes a rule, the change goes into the revision round as a CHANGELOG entry. The limits live in one file, so most rule changes are one-line edits.
+
+## How I worked with the agent
+
+I used Claude Code. I set the definition of done, made the decisions, and directed and checked the agents. The agents wrote the code, the tests and the reviews.
+
+### The process
+
+1. **Definition of done first.** Before any code: the real problem, what "done" means, the stuck table, how each kind of messy data is handled, what's not in v1, and the customer questions (`4870ba0`).
+2. **A written plan.** Twelve tasks, each with its files, its interfaces, the tests to write first and its commit message. The plan also sets global constraints (for example, `src/core/` stays free of React, Next.js and Node, and every report test checks that the row counts add up) and five review focus points, such as a name containing HTML and a file saved from Excel on Windows.
+3. **One fresh implementer agent per task**, run in parallel where tasks touched separate files. For example, the date reader, the CSV reader and the Docker setup were built at the same time.
+4. **Tests before code.** For every core and command-line task, the implementer wrote the tests first and recorded the failing first run in its report. Every fix to the core or the command-line version comes with a test that pins the bug.
+5. **A separate reviewer agent per task**, checking the work against the plan (spec compliance) and for code quality. Findings went back for a fix round, then a re-review, until the review was clean. The main agent committed each task.
+6. **Decisions written down.** When a review raised something the plan didn't settle, the decision went into an execution log, with what it would cost if wrong, before the fix. For example, when the command-line version overwrote email files whose names clashed, the fix went where the overwrite happens (unique file names in the command-line version), not into the shared core that the page also uses. Some decisions were set before the build: one project folder with no git worktrees or second clones (my working rules), tasks in parallel where the plan allows, and one commit per task.
+
+### Mistakes caught during the build
+
+| What went wrong | Caught by | Fix |
+|---|---|---|
+| The scaffold kept two generator settings, `cacheComponents` and `partialPrefetching`. Cache Components forbids reading the current time during render, which a page that counts days would trip over. | Reviewer, scaffold task | `2d0f726` |
+| In a file that mixes date orders, a date that can only be read one way (25/11/2026) was reported as unreadable. | Reviewer, dates task | `50662ce` |
+| A quote mark that is never closed made the CSV parser merge the rows after it into one, with no warning. It is now a plain-English warning that names the row. | Reviewer, CSV task | `9b738a9` |
+| Statuses showed in sentence case ("Interview scheduled") instead of Discovered's spelling ("Interview Scheduled"). | The email task's agent: the plan's example email didn't match the labels | `8113d02` |
+| The command-line version overwrote an email file when two managers' names gave the same file name (José Peña and Jose Pena), and still reported the wrong file count. It also accepted impossible dates such as 2026-02-31. | Reviewer, command-line task | `eb3419e` |
+| That fix's own regression: `--as-of 2026-13-01` crashed with a stack trace instead of printing the usage line. | Re-review of the fix | `a256f4a` |
+| Rows with neither a name nor an email were treated as the same person and merged, which hid the "No candidate name" rows. | Reviewer, duplicates task | `ab9fe5d` |
+
+Process problems caught on the way:
+
+- **Typecheck failed on a fresh clone.** The page layout uses types that Next.js generates during a build. The scaffold agent reported it, and `npm run typecheck` now runs `next typegen` first. This was fixed before the scaffold was committed (`f1d4932`).
+- **A review package bloated by test data.** The review diff for `buildReport` (`88be25e`) was about 1 MB, almost all of it the generated 12,000-row test file. The reviewer got a code-only diff instead.
+- **Warnings in the evidence.** The browser-test agent read its own output and flagged two warnings. Next.js said `next start` does not work with standalone output. It had also hidden a real Vite warning (the Vitest config loaded as CommonJS) with an environment variable while saving the unit-test output, and said so in its report. Both were fixed at the root, not suppressed: the standalone server is now built only inside Docker, and the Vitest config became an `.mts` file. The evidence was then regenerated (`66804a6`).
+- <!-- FLAKY_TEST: filled in after the fix lands -->
+
+### Honest limits
+
+- Git shows each task's tests and code in one commit. The failing-then-passing order is in the implementers' reports and the agent logs, not in the git history.
+- The web page was built before its browser tests. The tests passed on their first run, so they confirm the page works but didn't shape it.
+- Minor review findings were written down and deferred, not fixed in v1. One that a user could meet: a slash date with a time ("11/30/2026 14:05") is reported as unreadable instead of being read. The row is not lost: it is listed under "no status date" with the reason.
+
+## Where the agent logs are
+
+The raw, unedited Claude Code session logs (`.jsonl` files) are zipped and sent with the submission email. They are not committed, because this repository is public. They are the full record of the work described above.
+
+## Ten-minute check
+
+The definition of done says a developer can run the tool from the README in under 10 minutes.
+
+- **Docker, from this folder: about 2 minutes.** On the final Dockerfile (`66804a6`), `docker compose build --no-cache` took 111 seconds. `docker compose up -d` then answered at http://localhost:3000 within 5 seconds, with HTTP 200 and the page title "Stuck candidates". That is 116 seconds in total, from one run on my Windows PC. The `node:24-slim` base image was already on disk. On a new machine Docker downloads it first, which adds time depending on the connection.
+- **A fresh checkout.** I didn't time a second clone on my machine: my working rules keep one folder per project. The fresh-checkout proof is the [GitHub Actions workflow](https://github.com/RonaldAllanRivera/discovered/actions/workflows/ci.yml) ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)). On every push it checks out the repository on a clean machine, runs `npm ci`, lint, typecheck and the unit tests, then builds the app and runs the browser tests. <!-- CI_RUN: link the passing run for the final commit -->
