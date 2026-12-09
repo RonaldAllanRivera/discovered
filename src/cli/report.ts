@@ -21,7 +21,7 @@ function parseArgs(argv: string[]) {
       if (v === undefined) usageExit();
       if (a === '--out') out = v;
       else {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) usageExit();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) !== v) usageExit();
         asOf = v;
       }
     } else if (a.startsWith('--') || file !== undefined) usageExit();
@@ -68,9 +68,14 @@ function main() {
 
   fs.mkdirSync(out, { recursive: true });
   let count = 0;
+  const used = new Set<string>();
   for (const list of report.managers) {
     const draft = buildEmail(list, report.asOf, '');
-    fs.writeFileSync(path.join(out, draft.fileName), toEml(draft));
+    const base = draft.fileName.replace(/\.eml$/, '');
+    let name = `${base}.eml`;
+    for (let n = 2; used.has(name); n++) name = `${base}-${n}.eml`;
+    used.add(name);
+    fs.writeFileSync(path.join(out, name), toEml(draft));
     count++;
   }
   const rows = report.needsLook.map((i) => ({

@@ -35,6 +35,23 @@ describe('cli', () => {
     expect(r.stdout).toContain('Use --as-of 2026-11-30');
   });
 
+  it('gives managers whose file names clash distinct files', () => {
+    const csv = [
+      'Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date',
+      'Ann One,ann@example.com,Clerk,José Peña,Send Assessment,2026-10-01',
+      'Bob Two,bob@example.com,Clerk,Jose Pena,Send Assessment,2026-10-01',
+    ].join('\n');
+    const file = path.join(tmp, 'clash.csv');
+    fs.writeFileSync(file, csv);
+    const out = path.join(tmp, 'out');
+    const r = run(file, '--as-of', '2026-11-30', '--out', out);
+    expect(r.status).toBe(0);
+    const emls = fs.readdirSync(out).filter((f) => f.endsWith('.eml'));
+    expect(emls).toHaveLength(2);
+    expect(new Set(emls).size).toBe(2);
+    expect(r.stdout).toContain(`Wrote ${fs.readdirSync(out).length} files to`);
+  });
+
   it('fails on an empty file and writes nothing', () => {
     const out = path.join(tmp, 'out');
     const r = run('public/samples/messy/empty.csv', '--out', out);
@@ -44,7 +61,7 @@ describe('cli', () => {
   });
 
   it('prints usage for a missing file argument, bad date or unknown flag', () => {
-    for (const args of [[], ['x.csv', '--as-of', '30-11-2026'], ['x.csv', '--nope']]) {
+    for (const args of [[], ['x.csv', '--as-of', '30-11-2026'], ['x.csv', '--nope'], ['x.csv', '--as-of', '2026-02-31']]) {
       const r = run(...args);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain('Usage');
