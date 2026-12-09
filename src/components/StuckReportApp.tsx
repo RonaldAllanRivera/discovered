@@ -187,9 +187,7 @@ export default function StuckReportApp() {
     if (next === undefined) return;
     e.preventDefault();
     setSelected(tabs[next].key);
-    const tab = document.getElementById(tabId(next));
-    tab?.focus();
-    if (tab) revealTab(tab);
+    document.getElementById(tabId(next))?.focus();
   };
 
   return (
@@ -237,6 +235,9 @@ export default function StuckReportApp() {
                     aria-selected={on}
                     aria-controls={on ? panelId : undefined}
                     tabIndex={on ? 0 : -1}
+                    // Focus from a click, the arrow keys, Home and End, or Tab brings the tab fully into view.
+                    // The click reveals it too: Safari and Firefox on a Mac don't focus a clicked button.
+                    onFocus={(e) => revealTab(e.currentTarget)}
                     onClick={(e) => {
                       setSelected(t.key);
                       revealTab(e.currentTarget);

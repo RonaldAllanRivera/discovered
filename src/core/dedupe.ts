@@ -10,7 +10,9 @@ const statusKey = (a: Application) => a.status ?? a.statusRaw.toLowerCase();
 // No spreadsheet row numbers: this note can go into a hiring manager's email, and managers don't have the file.
 function describe(a: Application): string {
   const label = a.status ? STATUS_LABELS[a.status] : a.statusRaw;
-  const d = a.date ? formatDateShort(a.date) : 'no date';
+  // An unreadable date is named by its text, so two undated rows for one job can still be told apart.
+  const raw = a.dateRaw.trim();
+  const d = a.date ? formatDateShort(a.date) : raw ? `date "${raw}"` : 'no date';
   return `${label} (${d})`;
 }
 

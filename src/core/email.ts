@@ -6,7 +6,8 @@ const NO_DATE_HEADER = "No status date, so we can't tell how long. Please check 
 const UNASSIGNED_HEADER = "These candidates have no hiring manager in Discovered, so they are not on anyone's list. Assign a manager, then follow up:";
 const MAILTO_LIMIT = 1800;
 // The whole body of the short mailto link, used when the email is too long for one. The page copies the email first.
-const PASTE_LINE = "Paste the list here. It's already copied.";
+// Pasting over the line replaces it, so it never ends up in the sent email.
+const PASTE_LINE = 'Select this line and paste the list over it.';
 
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');

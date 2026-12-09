@@ -76,6 +76,17 @@ describe('dedupe rules', () => {
     expect(r.apps[0].notes[0].text).toBe(
       '3 rows for this job: Hired (3 Nov 2026), Offer Sent (2 Nov 2026) and New candidate (1 Nov 2026). Check which is right in Discovered');
   });
+  // With no row numbers in the note, an unreadable date is named by its text, so two undated rows stay told apart.
+  it('an unreadable date is described by its text, a blank one as "no date"', () => {
+    const r = dedupe([
+      app({ rowNumber: 2, status: 'offer_sent', statusRaw: 'Offer Sent', date: null, dateRaw: '' }),
+      app({ rowNumber: 3, status: 'offer_sent', statusRaw: 'Offer Sent', date: null, dateRaw: ' TBD ' }),
+    ]);
+    expect(r.duplicatesRemoved).toBe(0);
+    expect(r.conflictRowsMerged).toBe(1);
+    expect(r.apps[0].notes[0].text).toBe(
+      '2 rows for this job: Offer Sent (no date) and Offer Sent (date "TBD"). Check which is right in Discovered');
+  });
 });
 
 describe('dedupe blank name and email', () => {

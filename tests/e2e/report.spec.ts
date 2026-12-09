@@ -144,37 +144,47 @@ test('stale file: warns, and one click uses the newest date in the file', async 
 // A mailto link holds about 1,800 characters. Mike's email on 30 Nov fits; Dana's does not.
 test('Open in email app: the whole email when it fits, otherwise copies it and opens a short draft', async ({ page }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  // Chromium reports every navigation the page asks for, mailto ones included, before handing them to the OS.
+  // Headless Chromium has no email app, so the page itself stays put. (The preview's own loads are skipped.)
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.enable');
+  const opened: string[] = [];
+  cdp.on('Page.frameRequestedNavigation', (e) => {
+    if (e.url.startsWith('mailto:')) opened.push(e.url);
+  });
   await load(page, 'public/samples/sample-export.csv');
-  const link = page.getByRole('link', { name: 'Open in email app' });
+  const button = page.getByRole('button', { name: 'Open in email app' });
   const status = page.getByRole('tabpanel').getByRole('status');
   const parse = (href: string) => {
     const q = new URLSearchParams(href.slice(href.indexOf('?') + 1));
     return { to: href.slice('mailto:'.length, href.indexOf('?')), subject: q.get('subject'), body: q.get('body') ?? '' };
   };
 
-  // Fits: the link carries the whole email, and the page says what happened.
+  // Fits: the button opens a mailto with the whole email, and the page says what happened.
   await page.getByRole('tab', { name: /Mike Torres/ }).click();
   await page.getByLabel('To', { exact: true }).fill('mike.torres@example.com');
-  const mike = parse((await link.getAttribute('href'))!);
+  expect(opened).toEqual([]);
+  await button.click();
+  await expect(status).toHaveText("Opening your email app. If it doesn't open, use Download .eml.");
+  await expect.poll(() => opened.length).toBe(1);
+  const mike = parse(opened[0]);
   expect(mike.to).toBe('mike.torres@example.com');
   expect(mike.subject).toBe('Stuck candidates: 4 to follow up, 2 to check (as of Mon 30 Nov 2026)');
   expect(mike.body).toMatch(/^Hi Mike,\n\nThese candidates are stuck as of Mon 30 Nov 2026/);
   expect(mike.body).toContain("No status date, so we can't tell how long.");
-  await link.click();
-  await expect(status).toHaveText("Opening your email app. If it doesn't open, use Download .eml.");
 
-  // Too long: the link opens a short draft (To, Subject, one line), and a click copies the whole email first.
+  // Too long: the button copies the whole email first, then opens a short draft (To, Subject, one line).
   await page.getByRole('tab', { name: /Dana Wu/ }).click();
   await page.getByLabel('To', { exact: true }).fill('dana.wu@example.com');
-  const dana = parse((await link.getAttribute('href'))!);
-  expect(dana).toEqual({
+  await expect(page.getByText('Too long for this button')).toHaveCount(0);
+  await button.click();
+  await expect(status).toHaveText("Copied. Paste it into the new email. If your email app doesn't open, use Download .eml.");
+  await expect.poll(() => opened.length).toBe(2);
+  expect(parse(opened[1])).toEqual({
     to: 'dana.wu@example.com',
     subject: 'Stuck candidates: 12 to follow up, 2 to check (as of Mon 30 Nov 2026)',
-    body: "Paste the list here. It's already copied.",
+    body: 'Select this line and paste the list over it.',
   });
-  await expect(page.getByText('Too long for this button')).toHaveCount(0);
-  await link.click();
-  await expect(status).toHaveText("Copied. Paste it into the new email. If your email app doesn't open, use Download .eml.");
   await expect(page).toHaveURL('/');
 
   // The clipboard holds the same rich copy as Copy email: the HTML with its table, and the plain text.
@@ -191,18 +201,31 @@ test('Open in email app: the whole email when it fits, otherwise copies it and o
   expect(copied.html).toContain('Kai Lopez');
 });
 
-test('keyboard: the email preview shows a focus ring when tabbed to', async ({ page }) => {
+test('keyboard: the email preview shows a focus ring when tabbed to, not when clicked', async ({ page }) => {
   await load(page, 'public/samples/sample-export.csv');
-  const frame = page.locator('iframe[title^="Email preview"]');
+  // The preview listens for focus once its document has loaded.
+  const frame = await showPreview(page);
+  const focused = () => frame.evaluate((el) => document.activeElement === el);
   await expect(frame).toHaveCSS('outline-style', 'none');
   await page.getByRole('button', { name: 'Download .eml' }).focus();
   await page.keyboard.press('Tab');
-  expect(await frame.evaluate((el) => document.activeElement === el)).toBe(true);
+  expect(await focused()).toBe(true);
   // The page's focus style: a 3 px workwear-blue outline, 2 px out.
   await expect(frame).toHaveCSS('outline', '3px solid rgb(29, 78, 122)');
   await expect(frame).toHaveCSS('outline-offset', '2px');
   await page.keyboard.press('Shift+Tab');
   await expect(frame).toHaveCSS('outline-style', 'none');
+
+  // A click inside the email gives no ring, and leaving with the keyboard doesn't stop the next Tab showing one,
+  // even after a second click, which comes while the preview already has focus and so causes no focus event.
+  await frame.click({ position: { x: 40, y: 40 } });
+  await frame.click({ position: { x: 40, y: 40 } });
+  expect(await focused()).toBe(true);
+  await expect(frame).toHaveCSS('outline-style', 'none');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  expect(await focused()).toBe(true);
+  await expect(frame).toHaveCSS('outline', '3px solid rgb(29, 78, 122)');
 });
 
 test('narrow screen: the tabs stay in one row, joined to the panel, and scroll sideways', async ({ page }) => {
@@ -225,9 +248,20 @@ test('narrow screen: the tabs stay in one row, joined to the panel, and scroll s
   const look = page.getByRole('tab', { name: /Needs a look/ });
   await expect(look).toBeFocused();
   await expect(look).toHaveAttribute('aria-selected', 'true');
-  const [s, l] = [(await strip.boundingBox())!, (await look.boundingBox())!];
-  expect(l.x + l.width).toBeLessThanOrEqual(s.x + s.width);
+  const inView = async () => {
+    const [s, l] = [(await strip.boundingBox())!, (await look.boundingBox())!];
+    return l.x >= s.x && l.x + l.width <= s.x + s.width;
+  };
+  expect(await inView()).toBe(true);
   expect((await bottoms()).at(-1)).toBeCloseTo((await panelTop()) + 1, 1);
+
+  // Tabbing back into the strip after it was scrolled away brings the selected tab into view again.
+  await page.keyboard.press('Shift+Tab');
+  await strip.evaluate((el) => el.scrollTo({ left: 0 }));
+  expect(await inView()).toBe(false);
+  await page.keyboard.press('Tab');
+  await expect(look).toBeFocused();
+  await expect.poll(inView).toBe(true);
 });
 
 // The preview shows CSV values, and allow-same-origin lets the page measure it. Two guards keep that safe:

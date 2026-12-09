@@ -215,7 +215,8 @@ describe('toShortMailto', () => {
   it('fills To and Subject, with a one-line body asking to paste the list', () => {
     const m = toShortMailto(long);
     expect(m.startsWith('mailto:dana@example.com?subject=')).toBe(true);
-    expect(parse(m)).toEqual({ to: 'dana@example.com', subject: long.subject, body: "Paste the list here. It's already copied." });
+    // Pasting over the line replaces it, so it never ends up in the sent email.
+    expect(parse(m)).toEqual({ to: 'dana@example.com', subject: long.subject, body: 'Select this line and paste the list over it.' });
   });
   it('is short enough for any email app, however long the list', () => {
     expect(toMailto(long)).toBeNull();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { buildEmail, toEml, toMailto, toShortMailto, type IsoDate, type ManagerList } from '@/core';
 import { copyRichText, downloadFile } from '@/lib/browser';
 
@@ -69,29 +69,34 @@ export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
   const listening = useRef<AbortController | null>(null);
   const watchFocus = useCallback(() => {
     listening.current?.abort();
-    const win = frameRef.current?.contentWindow;
-    const doc = frameRef.current?.contentDocument;
-    if (!win || !doc) return;
+    const frame = frameRef.current;
+    const win = frame?.contentWindow;
+    const doc = frame?.contentDocument;
+    if (!frame || !win || !doc) return;
     const ac = new AbortController();
     listening.current = ac;
+    // Set by a click on the email, or on the preview's own padding, just before the focus it causes.
     let clicked = false;
-    doc.addEventListener('pointerdown', () => {
+    const click = () => {
       clicked = true;
-    }, { capture: true, signal: ac.signal });
+    };
+    frame.addEventListener('pointerdown', click, { signal: ac.signal });
+    doc.addEventListener('pointerdown', click, { capture: true, signal: ac.signal });
     win.addEventListener('focus', () => {
       setRing(!clicked);
       clicked = false;
     }, { signal: ac.signal });
-    win.addEventListener('blur', () => setRing(false), { signal: ac.signal });
+    // A click while the preview already has focus causes no focus event, so leaving clears it too.
+    win.addEventListener('blur', () => {
+      clicked = false;
+      setRing(false);
+    }, { signal: ac.signal });
   }, []);
   useEffect(() => () => listening.current?.abort(), []);
 
   const base = useMemo(() => buildEmail(list, asOf), [list, asOf]);
   const address = cleanAddress(to);
   const draft = useMemo(() => ({ ...base, to: address }), [base, address]);
-  // The whole email when it fits in a mailto link; otherwise To and Subject, with a line asking to paste the list.
-  const fullMailto = useMemo(() => toMailto(draft), [draft]);
-  const mailto = useMemo(() => fullMailto ?? toShortMailto(draft), [fullMailto, draft]);
   const who = list.isUnassigned ? 'candidates with no hiring manager' : list.manager;
 
   const copy = async () => {
@@ -106,21 +111,23 @@ export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
     downloadFile(draft.fileName, toEml(draft), 'message/rfc822');
     setNote({ ok: true, text: `Saved ${draft.fileName}. Open it to send from your email app.` });
   };
-  const open = async (e: MouseEvent<HTMLAnchorElement>) => {
-    if (fullMailto) {
-      // The link opens the email app with the whole email in it.
+  const open = async () => {
+    // The whole email, when it fits in a mailto link.
+    const full = toMailto(draft);
+    if (full) {
+      window.location.assign(full);
       setNote({ ok: true, text: "Opening your email app. If it doesn't open, use Download .eml." });
       return;
     }
-    // Too long for a link: copy the whole email first (as Copy email does), then open a new email to paste it into.
-    e.preventDefault();
+    // Too long: copy the whole email first (as Copy email does), then open a new email with To and Subject
+    // and one line to paste the list over. If the browser won't copy, don't open a draft that says to paste.
     try {
       await copyRichText(draft.html, draft.text);
     } catch {
       setNote({ ok: false, text: COPY_FAILED });
       return;
     }
-    window.location.assign(mailto);
+    window.location.assign(toShortMailto(draft));
     setNote({ ok: true, text: "Copied. Paste it into the new email. If your email app doesn't open, use Download .eml." });
   };
 
@@ -170,9 +177,9 @@ export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
         >
           Copy email
         </button>
-        <a href={mailto} onClick={open} className={secondary}>
+        <button type="button" onClick={open} className={secondary}>
           Open in email app
-        </a>
+        </button>
         <button type="button" onClick={download} className={secondary}>
           Download .eml
         </button>
