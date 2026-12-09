@@ -1,0 +1,76 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { decodeCsvBytes, readCsv } from '../../src/core/csv';
+import { mapColumns } from '../../src/core/columns';
+import { detectDateOrder } from '../../src/core/dates';
+import { toApplications } from '../../src/core/normalize';
+import { dedupe } from '../../src/core/dedupe';
+import type { Application } from '../../src/core/types';
+
+const sample = () => {
+  const t = readCsv(decodeCsvBytes(new Uint8Array(readFileSync('public/samples/sample-export.csv'))).text);
+  const c = mapColumns(t.headers);
+  const order = detectDateOrder(t.rows.map((r) => r.cells[c.index.statusDate!]));
+  return dedupe(toApplications(t, c, order));
+};
+const app = (o: Partial<Application>): Application => ({
+  rowNumber: 2, name: 'A', email: 'a@x.com', job: 'Plumber', manager: '', statusRaw: 'New', status: 'new',
+  dateRaw: '', date: null, dateProblem: null, score: '', notes: [], ...o,
+});
+
+describe('dedupe on the sample', () => {
+  const r = sample();
+  const row = (n: number) => r.apps.find((a) => a.rowNumber === n);
+  it('counts', () => {
+    expect(r.duplicatesRemoved).toBe(1);
+    expect(r.conflictRowsMerged).toBe(2);
+  });
+  it('keeps the right rows', () => {
+    expect(row(5)).toBeDefined();
+    expect(row(47)).toBeUndefined();
+    expect(row(48)?.job).toBe('Plumber');
+    expect(row(6)).toBeUndefined();
+    expect(row(24)).toBeDefined();
+    expect(row(25)).toBeUndefined();
+  });
+  it('flags row 24', () => {
+    expect(row(24)!.notes).toContainEqual({
+      kind: 'flag',
+      text: '2 rows for this job: New candidate (30 Nov 2026, row 24) and Offer Sent (24 Nov 2026, row 25). Check which is right in Discovered',
+    });
+  });
+  it('notes other jobs', () => {
+    expect(row(7)!.notes).toContainEqual({ kind: 'info', text: 'Also applied for: Plumber' });
+  });
+  it('keeps original order', () => {
+    const nums = r.apps.map((a) => a.rowNumber);
+    expect(nums).toEqual([...nums].sort((a, b) => a - b));
+  });
+});
+
+describe('dedupe rules', () => {
+  it('null date loses, tie keeps earlier', () => {
+    const r = dedupe([
+      app({ rowNumber: 2, statusRaw: 'New', date: null }),
+      app({ rowNumber: 3, statusRaw: 'Hired', status: 'hired', date: '2026-11-01' }),
+    ]);
+    expect(r.apps.map((a) => a.rowNumber)).toEqual([3]);
+    expect(r.apps[0].notes[0].text).toContain('Hired (1 Nov 2026, row 3) and ');
+    expect(r.apps[0].notes[0].text).toContain('New candidate (no date, row 2)');
+    const t = dedupe([
+      app({ rowNumber: 2, status: 'hired', statusRaw: 'Hired', date: '2026-11-01' }),
+      app({ rowNumber: 3, status: 'rejected', statusRaw: 'Rejected', date: '2026-11-01' }),
+    ]);
+    expect(t.apps.map((a) => a.rowNumber)).toEqual([2]);
+  });
+  it('three rows and name matching when email blank', () => {
+    const r = dedupe([
+      app({ rowNumber: 2, email: '', name: 'Pam', date: '2026-11-01' }),
+      app({ rowNumber: 3, email: '', name: 'PAM', status: 'hired', statusRaw: 'Hired', date: '2026-11-03' }),
+      app({ rowNumber: 4, email: '', name: 'pam', status: 'offer_sent', statusRaw: 'Offer Sent', date: '2026-11-02' }),
+    ]);
+    expect(r.conflictRowsMerged).toBe(2);
+    expect(r.apps[0].notes[0].text).toBe(
+      '3 rows for this job: Hired (3 Nov 2026, row 3), Offer Sent (2 Nov 2026, row 4) and New candidate (1 Nov 2026, row 2). Check which is right in Discovered');
+  });
+});
