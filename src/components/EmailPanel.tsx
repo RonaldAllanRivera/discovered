@@ -26,13 +26,19 @@ const MAX_PREVIEW = 1600;
 function fittedHeight(frame: HTMLIFrameElement): number | null {
   const doc = frame.contentDocument;
   const root = doc?.documentElement;
+  const view = frame.contentWindow;
   // Only the fully loaded email (standards mode, from its doctype), not the blank page shown while it loads.
-  if (!doc || !root || doc.readyState !== 'complete' || doc.compatMode !== 'CSS1Compat') return null;
+  if (!doc || !root || !view || doc.readyState !== 'complete' || doc.compatMode !== 'CSS1Compat') return null;
   // In standards mode the html box is exactly the email's height, body margins included.
   const email = root.getBoundingClientRect().height;
-  // Padding, border, and a sideways scrollbar on a narrow screen, around the frame's view.
-  const around = frame.offsetHeight - root.clientHeight;
-  return Math.min(MAX_PREVIEW, Math.max(MIN_PREVIEW, Math.ceil(email) + around));
+  // The frame's padding and border, as exact fractions. On a 125% screen its 1 px border is drawn as 0.8 px,
+  // and whole-pixel sizes (offsetHeight, clientHeight) are then off by up to 1 px, differently at each height:
+  // the frame never settled, and changed height on every frame.
+  const s = getComputedStyle(frame);
+  const box = [s.paddingTop, s.paddingBottom, s.borderTopWidth, s.borderBottomWidth].reduce((sum, v) => sum + parseFloat(v), 0);
+  // On a narrow screen a wide email gets a sideways scrollbar, which takes height from the frame's view.
+  const bar = root.scrollWidth > root.clientWidth ? view.innerHeight - root.clientHeight : 0;
+  return Math.min(MAX_PREVIEW, Math.max(MIN_PREVIEW, Math.ceil(email + box + bar)));
 }
 
 export default function EmailPanel({ list, asOf, to, onToChange }: Props) {
