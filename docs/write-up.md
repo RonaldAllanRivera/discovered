@@ -2,7 +2,7 @@
 
 The exercise: take a weekly applicant CSV export and produce each hiring manager's "stuck candidates" list (why stuck, days stuck, next action), ready to send. The result is a web page and a command-line version that share one rules engine. This page points to everything in the submission and explains how I worked with the coding agent.
 
-A live version is linked here once it's deployed. <!-- LIVE_URL -->
+Live version: **[stuck-candidates.vercel.app](https://stuck-candidates.vercel.app/)**. No login. Click **Try the sample file** to see it work.
 
 ## What to read
 
@@ -10,7 +10,7 @@ A live version is linked here once it's deployed. <!-- LIVE_URL -->
 |---|---|
 | What the tool does and how to run it | [README](../README.md) |
 | The definition of done: the rules, how messy data is handled, what's not in v1, and the nine customer questions | [definition-of-done.md](definition-of-done.md) |
-| Evidence: screenshots of the sample, messy, empty, missing-column and 12,000-row files, plus test and command-line output | [evidence/](evidence/) |
+| Evidence: screenshots of the sample, messy, empty, missing-column and 12,000-row files, a downloaded email as it arrives and the live site, plus test and command-line output | [evidence/](evidence/) |
 | What I would build next, and what could be reused across the 200 customers | [next-steps-and-reuse.md](next-steps-and-reuse.md) |
 | The build plan: 12 tasks in waves | [plans/2026-12-09-stuck-candidates-v1.md](plans/2026-12-09-stuck-candidates-v1.md) |
 | What changed, by version | [CHANGELOG](../CHANGELOG.md) |
@@ -59,7 +59,8 @@ Process problems caught on the way:
 
 - Git shows each task's tests and code in one commit. The failing-then-passing order is in the implementers' reports and the agent logs, not in the git history.
 - The web page was built before its browser tests. The tests passed on their first run, so they confirm the page works but didn't shape it.
-- Most minor review findings were written down and deferred, not fixed in v1. One that a user could meet: a hiring manager's tab counts only the stuck candidates. A manager whose candidates all lack a status date shows "(0)", although the email lists them to check. On the sample, the Unassigned tab says 5 while its email holds 6.
+- Most minor review findings were written down and deferred, not fixed in v1. One that a user could meet, a tab that counted only the stuck candidates (so a manager whose candidates all lacked a status date showed "(0)"), was found again by the UI acceptance check and fixed: each tab now counts everyone its email lists (`c546851`).
+- Still deferred, and a user could meet them: on a phone-width screen the email preview hides the Why and Next action columns; the date field shows dates in the browser's own format (11/30/2026); and the summary says a duplicate was removed without naming it.
 
 ## Where the agent logs are
 

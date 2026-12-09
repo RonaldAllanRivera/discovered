@@ -1,16 +1,36 @@
 # Stuck candidates
 
-Drop in this week's applicant export from Discovered and get one ready-to-send email per hiring manager. Each email lists every stuck candidate: why they are stuck, for how many days, and what to do next.
+[![CI](https://github.com/RonaldAllanRivera/discovered/actions/workflows/ci.yml/badge.svg)](https://github.com/RonaldAllanRivera/discovered/actions/workflows/ci.yml)
 
-Your file stays on your computer. Nothing is uploaded.
+**Every Monday an office manager spends about two hours in a spreadsheet, working out which candidates are stuck, then emails each hiring manager their list. This tool turns that into: drop in the file, read, send.**
+
+Drop in the weekly applicant export from Discovered and get one ready-to-send email per hiring manager. Each email lists every stuck candidate: why they are stuck, for how many days, and what to do next.
+
+Every row in the file is accounted for, so nothing goes missing without a word. Your file stays on your computer. Nothing is uploaded.
+
+**Live: [stuck-candidates.vercel.app](https://stuck-candidates.vercel.app/)**. No login, nothing to install.
 
 ![The page after opening the sample file](docs/evidence/01-sample-file.png)
 
 ## Try it now
 
-A live version is linked here once it's deployed. <!-- LIVE_URL -->
+Open **[stuck-candidates.vercel.app](https://stuck-candidates.vercel.app/)**. There is no login and nothing to install.
 
 On the page, click **Try the sample file**. The sample's newest date is Mon 30 Nov 2026. If that is more than three days ago, the page says so: click **Use Mon 30 Nov 2026** to count days up to that date.
+
+## For the Discovered team: where to find each part
+
+Built with Claude Code, starting from a definition of done written before any code. Each row points to the proof.
+
+| What you're checking | Where to look | What you'll find |
+|---|---|---|
+| **Problem framing** | [Definition of done](docs/definition-of-done.md) | Written before the first line of code (commit `4870ba0`). It finds a second problem in the request: exporting only last week's applicants misses anyone who has been stuck for longer. Nine questions for the customer, each with the assumption the build follows until they answer. |
+| **Agent fluency** | [How I worked with the agent](docs/write-up.md#how-i-worked-with-the-agent), and the raw session logs sent with the submission email | A 12-task plan, then one implementer agent and a separate reviewer agent per task, run in parallel where the files didn't overlap. A final review of the whole branch on the most capable model. Ten bugs caught before submission, each listed with who caught it and the commit that fixed it. |
+| **Self-verification** | [Tests and evidence](#tests-and-evidence) and the [CI runs](https://github.com/RonaldAllanRivera/discovered/actions/workflows/ci.yml) | 153 unit tests and 11 browser tests, run on a clean machine on every push. The sample's totals were counted by hand before the build, and a test checks that the tool gets the same numbers. Screenshots of the normal, messy, empty, missing-column and 12,000-row files, of a downloaded email as it arrives, and of the live site. |
+| **Robustness** | [What it does with messy files](#what-it-does-with-messy-files) | Every messy case in the brief is covered by a sample file and tests. The summary line says where every row went, and the numbers always add up. |
+| **Runs in under 10 minutes** | [Run it yourself](#run-it-yourself) | One Docker command: about 2 minutes from a cold build. On GitHub's clean machine, install, build and every test take about a minute. |
+| **Plain English** | [For the office manager](#for-the-office-manager-every-monday), below | Five steps for Monday morning, written for her, not for a developer. |
+| **Reuse** | [Next steps and reuse](docs/next-steps-and-reuse.md) | Next: a scheduled Monday run straight from the Discovered API. Reusable for every customer: the file reader, the date reader, and the rules as per-customer settings. |
 
 ## For the office manager: every Monday
 
@@ -53,6 +73,14 @@ Nothing is dropped without telling you.
 - **A very large file:** 12,000 rows open in a few seconds.
 
 The full list is in the [definition of done](docs/definition-of-done.md#how-messy-data-is-handled).
+
+## Why it works this way
+
+- **Email drafts, not automatic sending.** She already finishes this job by email. A draft she reads before sending lets her catch anything odd, and lets her trust the tool before anything runs on its own.
+- **It runs in the browser.** Candidate data is personal, so the file is read on her computer and never uploaded. There is nothing to install and no login.
+- **Every row is accounted for.** The summary line says where each row went, so she can trust the emails without checking the spreadsheet again.
+- **No AI model inside.** Deciding who is stuck is a rules problem, so the tool uses fixed rules: free, predictable and easy to check by hand. AI built the tool; it doesn't run it.
+- **Export all open candidates, not last week's.** Someone stuck for three weeks is not in last week's file. The tool reads either, but step 1 above asks for all open candidates.
 
 ## Run it yourself
 
@@ -132,6 +160,7 @@ Evidence, in [`docs/evidence/`](docs/evidence/):
 | [05-large-file.png](docs/evidence/05-large-file.png) | The 12,000-row file |
 | [06-eml-as-received.png](docs/evidence/06-eml-as-received.png) | Dana Wu's email as she would see it, read back from the downloaded .eml file |
 | [dana-wu.eml](docs/evidence/dana-wu.eml) | That .eml file, as **Download .eml** saves it |
+| [07-live-site.png](docs/evidence/07-live-site.png) | The live site after **Try the sample file** and **Use Mon 30 Nov 2026**: the same summary line and tabs as 01. Taken by hand in a browser, not by the tests |
 | [unit-tests.txt](docs/evidence/unit-tests.txt) | `npm test` output |
 | [e2e-tests.txt](docs/evidence/e2e-tests.txt) | `npm run test:e2e` output |
 | [cli-sample-output.txt](docs/evidence/cli-sample-output.txt) | The command-line version on the sample |
@@ -141,7 +170,6 @@ Evidence, in [`docs/evidence/`](docs/evidence/):
 - All the logic lives in `src/core/`: plain TypeScript with no React, Next.js or Node imports. The page, the command-line version and the tests all call the same `buildReport()`.
 - The page uses Next.js 16.5 and React 19. It reads the file in the browser. Nothing is uploaded or stored, except the managers' email addresses, which the browser remembers.
 - The stuck limits, reasons and next actions live in one file, [`src/core/rules.ts`](src/core/rules.ts). Changing a limit is a one-line edit.
-- Deciding who is stuck is a rules problem, so there is no AI model inside: it is free, predictable and easy to check by hand.
 - Docker builds a standalone Next.js server. GitHub Actions runs lint, typecheck and all tests on every push.
 
 ```text
