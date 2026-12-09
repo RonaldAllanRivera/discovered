@@ -19,7 +19,16 @@ const isBlank = (cells: string[]) => cells.every((c) => c.trim() === '');
 
 export function readCsv(text: string): CsvTable {
   const clean = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  const records = Papa.parse<string[]>(clean, { header: false, skipEmptyLines: false }).data;
+  const parsed = Papa.parse<string[]>(clean, { header: false, skipEmptyLines: false });
+  const records = parsed.data;
+  const warnings: string[] = [];
+  for (const e of parsed.errors) {
+    if (e.type === 'Quotes') {
+      warnings.push(`Row ${(e.row ?? 0) + 1} has a quote mark that is never closed, so the rows after it may have been merged into one. Open the file in a spreadsheet and check that row.`);
+    } else if (e.code !== 'UndetectableDelimiter') {
+      warnings.push(`Row ${(e.row ?? 0) + 1}: ${e.message}`);
+    }
+  }
   // The file's final newline yields one trailing empty record: not a row.
   const last = records[records.length - 1];
   if (last && last.length === 1 && last[0] === '') records.pop();
@@ -50,5 +59,5 @@ export function readCsv(text: string): CsvTable {
     rows.push({ rowNumber: i + 1, cells: fixed });
   });
 
-  return { headers, rows, blankRowsSkipped };
+  return { headers, rows, blankRowsSkipped, warnings };
 }

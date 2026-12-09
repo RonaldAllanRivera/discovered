@@ -23,8 +23,19 @@ describe('readCsv', () => {
   it('detects semicolons', () => {
     expect(readCsv(read('messy/semicolon.csv')).headers).toHaveLength(4);
   });
+  it('warns about an unclosed quote instead of silently merging rows', () => {
+    const t = readCsv('Name,Status\nA,New\n"B,Hired\nC,Rejected\nD,New\n');
+    expect(t.warnings).toEqual([
+      'Row 3 has a quote mark that is never closed, so the rows after it may have been merged into one. Open the file in a spreadsheet and check that row.',
+    ]);
+  });
+  it('has no warnings for clean fixtures', () => {
+    for (const f of ['sample-export.csv', 'messy/problems.csv', 'messy/semicolon.csv', 'messy/name-and-status-only.csv']) {
+      expect(readCsv(read(f)).warnings).toEqual([]);
+    }
+  });
   it('returns an empty table for empty text', () => {
-    expect(readCsv('')).toEqual({ headers: [], rows: [], blankRowsSkipped: 0 });
+    expect(readCsv('')).toEqual({ headers: [], rows: [], blankRowsSkipped: 0, warnings: [] });
   });
   it('does not count the final newline as a blank row, pads and cuts cells', () => {
     const t = readCsv('a,b\n1\n2,3,4\n \n');

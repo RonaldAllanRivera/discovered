@@ -6,7 +6,7 @@ export type DateOrder = 'MDY' | 'DMY';
 export type IsoDate = string; // 'YYYY-MM-DD'
 
 export interface RawRow { rowNumber: number; cells: string[] } // spreadsheet row number; header row is 1
-export interface CsvTable { headers: string[]; rows: RawRow[]; blankRowsSkipped: number }
+export interface CsvTable { headers: string[]; rows: RawRow[]; blankRowsSkipped: number; warnings: string[] }
 export interface ColumnMap {
   index: Partial<Record<Field, number>>;
   used: { field: Field; header: string }[];
@@ -33,7 +33,7 @@ export interface Summary {
 }
 export interface FileInfo {
   encoding: 'utf-8' | 'windows-1252'; columns: ColumnMap; dateOrder: DateOrderResult | null;
-  blankRowsSkipped: number; newestDate: IsoDate | null;
+  blankRowsSkipped: number; newestDate: IsoDate | null; warnings: string[];
 }
 export interface Fatal { code: 'empty' | 'missing_columns'; message: string }
 export interface Report {
