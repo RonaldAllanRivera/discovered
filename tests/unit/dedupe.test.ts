@@ -14,7 +14,7 @@ const sample = () => {
   return dedupe(toApplications(t, c, order));
 };
 const app = (o: Partial<Application>): Application => ({
-  rowNumber: 2, name: 'A', email: 'a@x.com', job: 'Plumber', manager: '', statusRaw: 'New', status: 'new',
+  rowNumber: 2, name: 'A', email: 'a@example.com', job: 'Plumber', manager: '', statusRaw: 'New', status: 'new',
   dateRaw: '', date: null, dateProblem: null, score: '', notes: [], ...o,
 });
 

@@ -54,6 +54,27 @@ describe('cli', { timeout: 60_000 }, () => {
     expect(r.stdout).toContain(`Wrote ${fs.readdirSync(out).length} files to`);
   });
 
+  it('needs-a-look.csv escapes cells that Excel would run as formulas', () => {
+    const csv = [
+      'Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date',
+      '"=HYPERLINK(""http://example.com"",""Click"")",ann@example.com,Clerk,Dana Wu,On Hold,2026-11-01',
+      '+Bea Example,bea@example.com,-2+3,Dana Wu,@SUM(1+1),2026-11-01',
+      'Cy Example,cy@example.com,"=1+1\nPlumber",Dana Wu,On Hold,2026-11-01',
+    ].join('\n');
+    const file = path.join(tmp, 'formulas.csv');
+    fs.writeFileSync(file, csv);
+    const out = path.join(tmp, 'out');
+    const r = run(file, '--as-of', '2026-11-30', '--out', out);
+    expect(r.status).toBe(0);
+    const parsed = Papa.parse<Record<string, string>>(fs.readFileSync(path.join(out, 'needs-a-look.csv'), 'utf8'), { header: true, skipEmptyLines: true });
+    expect(parsed.data).toEqual([
+      { Row: '2', Candidate: `'=HYPERLINK("http://example.com","Click")`, Job: 'Clerk', Status: 'On Hold', Reason: 'Status "On Hold" is not one the tool knows' },
+      { Row: '3', Candidate: "'+Bea Example", Job: "'-2+3", Status: "'@SUM(1+1)", Reason: 'Status "@SUM(1+1)" is not one the tool knows' },
+      // A line break inside the cell must not let it through.
+      { Row: '4', Candidate: 'Cy Example', Job: "'=1+1\nPlumber", Status: 'On Hold', Reason: 'Status "On Hold" is not one the tool knows' },
+    ]);
+  });
+
   it('fails on an empty file and writes nothing', () => {
     const out = path.join(tmp, 'out');
     const r = run('public/samples/messy/empty.csv', '--out', out);

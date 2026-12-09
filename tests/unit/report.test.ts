@@ -110,6 +110,50 @@ describe('messy files', () => {
     expect(r.file?.columns.missingOptional).toEqual(expect.arrayContaining(['manager', 'statusDate']));
     invariant(r);
   });
+  it('reads a small file in the forms Excel saves (12-Nov-26, 11/25/2026 9:15)', () => {
+    const csv = [
+      'Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date',
+      'Hana Example,hana@example.com,HVAC Technician,Mike Torres,Send Assessment,12-Nov-26',
+      'Carla Example,carla@example.com,Office Assistant,Dana Wu,Offer Sent,18-Nov-26',
+      'Eli Example,eli@example.com,Office Assistant,Dana Wu,Interview Scheduled,29-Nov-26',
+      'Kai Example,kai@example.com,Office Assistant,Dana Wu,Interview Requested,11/25/2026 9:15',
+      'Pia Example,pia@example.com,Plumber,Mike Torres,Assessment Completed,11/28/2026 14:05',
+      'Ivy Example,ivy@example.com,Plumber,Mike Torres,Hired,11/20/2026 2:05 PM',
+      'Lou Example,lou@example.com,Plumber,Mike Torres,New candidate,30-Nov',
+    ].join('\r\n');
+    const r = buildReport(csv, { asOf: '2026-11-30' });
+    expect(r.summary).toEqual({ rowsRead: 7, duplicatesRemoved: 0, conflictRowsMerged: 0, stuck: 3, noDate: 1, needsLook: 0, onTrack: 2, closed: 1 });
+    expect(r.file?.dateOrder?.reason).toBe('Read slash dates as month/day because "11/25/2026 9:15" can only be month/day');
+    expect(r.managers.map((m) => [m.manager, m.stuck.map((i) => [i.app.name, i.days]), m.noDate.map((i) => [i.app.name, i.reason])])).toEqual([
+      ['Dana Wu', [['Carla Example', 12], ['Kai Example', 5]], []],
+      ['Mike Torres', [['Hana Example', 18]], [['Lou Example', 'Date "30-Nov" could not be read']]],
+    ]);
+    invariant(r);
+  });
+  it('the sample opened and saved again by Excel gives the same result', () => {
+    // A real Excel round-trip of sample-export.csv: 12 Nov 2026 became 12-Nov-26 and 2026-11-10 became 11/10/2026.
+    const r = messy('sample-saved-by-excel.csv');
+    const original = buildReport(sampleBytes(), { asOf: '2026-11-30' });
+    const lists = (x: Report) => x.managers.map((m) => [
+      m.manager, m.stuck.map((i) => [i.app.name, i.days, i.reason]), m.noDate.map((i) => [i.app.name, i.reason])]);
+    expect(r.summary).toEqual(original.summary);
+    expect(lists(r)).toEqual(lists(original));
+    expect(r.needsLook.map((i) => [i.app.rowNumber, i.reason])).toEqual(original.needsLook.map((i) => [i.app.rowNumber, i.reason]));
+    expect(r.file?.dateOrder?.order).toBe('MDY');
+    invariant(r);
+  });
+  it('a conflict whose newest row is Hired or Rejected goes to Needs a look, not closed', () => {
+    for (const closed of ['Rejected', 'Hired']) {
+      const csv = 'Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date\n'
+        + 'Ann Example,ann@example.com,Clerk,Dana Wu,Offer Sent,2026-11-01\n'
+        + `Ann Example,ann@example.com,Clerk,Dana Wu,${closed},2026-11-25\n`;
+      const r = buildReport(csv, { asOf: '2026-11-30' });
+      expect(r.summary).toMatchObject({ rowsRead: 2, conflictRowsMerged: 1, needsLook: 1, closed: 0 });
+      expect(r.needsLook.map((i) => [i.app.rowNumber, i.reason])).toEqual([[3,
+        `2 rows for this job: ${closed} (25 Nov 2026, row 3) and Offer Sent (1 Nov 2026, row 2). Check which is right in Discovered`]]);
+      invariant(r);
+    }
+  });
   it('a future typo date does not hide a stale file', () => {
     const csv = 'Candidate Name,Status,Status Date\nA,New,2026-11-01\nB,New,2027-01-01\n';
     const r = buildReport(csv, { asOf: '2026-11-30' });

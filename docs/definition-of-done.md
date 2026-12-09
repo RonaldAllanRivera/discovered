@@ -45,7 +45,7 @@ Why calendar days: the customer says "more than a week", and calendar days are e
 | No hiring manager | Puts the candidate on an **Unassigned** list for the office manager | "N candidates have no hiring manager" |
 | No status date | Can't count days, so the candidate is listed separately in the manager's email, never dropped | "No status date: check in Discovered" |
 | Unreadable date, or a date after the "as of" date | Treated like a missing date | Shows the original value |
-| Dates in several formats | Reads 2026-11-30, 30 Nov 2026, Nov 30 2026 and 11/30/2026. For slash dates it works out day/month order from the whole file (11/25 can only be month/day) | Says which order it used and why |
+| Dates in several formats | Reads 2026-11-30, 30 Nov 2026, Nov 30 2026 and 11/30/2026, and the forms Excel saves (30-Nov-26, 11/30/2026 14:05; the time is ignored). For slash dates it works out day/month order from the whole file (11/25 can only be month/day) | Says which order it used and why |
 | The same row twice | Counts it once | "1 duplicate row removed" |
 | Same person, same job, different statuses | Keeps the row with the newest date and flags the pair | "2 rows for this job: Offer Sent (24 Nov), New candidate (30 Nov). Check which is right" |
 | Same person, two jobs | Two separate applications, each judged on its own | "Also applied for: Plumber" |

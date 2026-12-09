@@ -27,10 +27,10 @@ describe('toApplications', () => {
   });
   it('flags score on new and send_assessment', () => {
     for (const s of ['New candidate', 'Send Assessment']) {
-      const [a] = build(H + `Pam,p@x.com,Plumber,M,${s},2026-11-10,72\n`);
+      const [a] = build(H + `Pam,p@example.com,Plumber,M,${s},2026-11-10,72\n`);
       expect(a.notes).toEqual([{ kind: 'flag', text: 'Has an assessment score (72), so the status may be out of date' }]);
     }
-    expect(build(H + 'Pam,p@x.com,Plumber,M,Offer Sent,2026-11-10,72\n')[0].notes).toEqual([]);
-    expect(build(H + 'Pam,p@x.com,Plumber,M,New candidate,2026-11-10,\n')[0].notes).toEqual([]);
+    expect(build(H + 'Pam,p@example.com,Plumber,M,Offer Sent,2026-11-10,72\n')[0].notes).toEqual([]);
+    expect(build(H + 'Pam,p@example.com,Plumber,M,New candidate,2026-11-10,\n')[0].notes).toEqual([]);
   });
 });

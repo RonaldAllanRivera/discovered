@@ -5,9 +5,13 @@ const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const RE_ISO = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ].*)?$/;
-const RE_SLASH = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/;
-const RE_DAY_MON = /^(\d{1,2})[\s-]+([A-Za-z]{3,9})\.?[\s-]+(\d{4})$/;
-const RE_MON_DAY = /^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/;
+// An optional time after a slash date, as Excel writes date-times: 14:05, 14:05:59, 2:05 PM.
+// The time is ignored (days are calendar days), so the date part reads exactly as it would alone.
+const TIME = String.raw`(?:\s+(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?:\s*[AaPp][Mm])?)?`;
+const RE_SLASH = new RegExp(String.raw`^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})` + TIME + '$');
+// Two-digit years too: Excel shows "12 Nov 2026" as 12-Nov-26 and saves it that way as CSV.
+const RE_DAY_MON = /^(\d{1,2})[\s-]+([A-Za-z]{3,9})\.?[\s-]+(\d{2}|\d{4})$/;
+const RE_MON_DAY = /^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{2}|\d{4})$/;
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -105,13 +109,13 @@ export function parseDate(raw: string, order: DateOrder, conflicting = false): {
   m = RE_DAY_MON.exec(v);
   if (m) {
     const mo = monthIndex(m[2]);
-    return mo < 0 ? bad : ok(build(Number(m[3]), mo, Number(m[1])));
+    return mo < 0 ? bad : ok(build(fullYear(m[3]), mo, Number(m[1])));
   }
 
   m = RE_MON_DAY.exec(v);
   if (m) {
     const mo = monthIndex(m[1]);
-    return mo < 0 ? bad : ok(build(Number(m[3]), mo, Number(m[2])));
+    return mo < 0 ? bad : ok(build(fullYear(m[3]), mo, Number(m[2])));
   }
 
   return bad;

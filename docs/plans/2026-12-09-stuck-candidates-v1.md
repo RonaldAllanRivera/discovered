@@ -449,4 +449,4 @@ export interface EmailDraft { to: string; subject: string; text: string; html: s
 - [x] Allan created the public repo `RonaldAllanRivera/discovered`; `main` is pushed.
 - [ ] Allan imports the repo in the Vercel dashboard (Add New → Project → pick the repo → Deploy). Vercel builds from git, so only committed files go up.
 - [ ] Open the live URL, load all four sample links, and take `docs/evidence/06-live-site.png`. Put the URL in the README and the write-up.
-- [ ] Allan exports the raw agent logs (`C:\Users\jaero\.claude\projects\e--code-discovered\*.jsonl`), zipped, and sends them **privately** with the submission, never committed: they contain his contact details from the resume.
+- [ ] Allan zips the raw Claude Code session logs for this project (`.jsonl` files) and sends them **privately** with the submission. They are never committed.

@@ -26,6 +26,22 @@ describe('evaluate', () => {
     expect(ev({ status: 'rejected', date: null, dateProblem: 'No status date' })).toEqual(
       { outcome: 'closed', days: null, reason: 'Final status', action: '' });
   });
+  // A closed row is on nobody's list, so its flag would be seen nowhere: it goes to Needs a look instead.
+  const conflict = [
+    { kind: 'flag' as const, text: '2 rows for this job: X (25 Nov 2026, row 3) and Offer Sent (1 Nov 2026, row 2). Check which is right in Discovered' },
+    { kind: 'info' as const, text: 'Also applied for: Clerk' },
+  ];
+  it('a flagged Hired row needs a look', () => {
+    expect(ev({ status: 'hired', statusRaw: 'Hired', date: '2026-11-25', notes: conflict })).toEqual(
+      { outcome: 'needs_look', days: null, reason: conflict[0].text, action: 'Check the record in Discovered' });
+  });
+  it('a flagged Rejected row needs a look, even with no date', () => {
+    expect(ev({ status: 'rejected', statusRaw: 'Rejected', date: null, dateProblem: 'No status date', notes: conflict })).toEqual(
+      { outcome: 'needs_look', days: null, reason: conflict[0].text, action: 'Check the record in Discovered' });
+  });
+  it('an info note alone keeps a closed row closed', () => {
+    expect(ev({ status: 'hired', notes: [conflict[1]] }).outcome).toBe('closed');
+  });
   it('unknown status', () => {
     const r = ev({ status: null, statusRaw: 'On Hold' });
     expect(r.outcome).toBe('needs_look');

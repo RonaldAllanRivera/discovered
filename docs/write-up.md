@@ -55,7 +55,7 @@ Process problems caught on the way:
 
 - Git shows each task's tests and code in one commit. The failing-then-passing order is in the implementers' reports and the agent logs, not in the git history.
 - The web page was built before its browser tests. The tests passed on their first run, so they confirm the page works but didn't shape it.
-- Minor review findings were written down and deferred, not fixed in v1. One that a user could meet: a slash date with a time ("11/30/2026 14:05") is reported as unreadable instead of being read. The row is not lost: it is listed under "no status date" with the reason.
+- Most minor review findings were written down and deferred, not fixed in v1. One that a user could meet: a hiring manager's tab counts only the stuck candidates. A manager whose candidates all lack a status date shows "(0)", although the email lists them to check. On the sample, the Unassigned tab says 5 while its email holds 6.
 
 ## Where the agent logs are
 

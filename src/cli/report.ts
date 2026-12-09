@@ -83,9 +83,15 @@ function main() {
   const rows = report.needsLook.map((i) => ({
     Row: i.app.rowNumber, Candidate: i.app.name, Job: i.app.job, Status: i.app.statusRaw, Reason: i.reason,
   }));
+  // Candidates type their own names, so a cell starting with = + - @ (tab, CR) would run as a formula in Excel.
+  // Papa Parse prefixes such cells with '. Its default pattern ends in .*$, which misses a cell with a line
+  // break in it, so this one checks the first character only.
   fs.writeFileSync(
     path.join(out, 'needs-a-look.csv'),
-    Papa.unparse({ fields: ['Row', 'Candidate', 'Job', 'Status', 'Reason'], data: rows.map((r) => [r.Row, r.Candidate, r.Job, r.Status, r.Reason]) }) + '\r\n',
+    Papa.unparse(
+      { fields: ['Row', 'Candidate', 'Job', 'Status', 'Reason'], data: rows.map((r) => [r.Row, r.Candidate, r.Job, r.Status, r.Reason]) },
+      { escapeFormulae: /^[=+\-@\t\r]/ },
+    ) + '\r\n',
   );
   count++;
   console.log(`Wrote ${count} files to ${out}`);

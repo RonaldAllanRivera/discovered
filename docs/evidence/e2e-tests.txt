@@ -1,12 +1,12 @@
 
 Running 7 tests using 1 worker
 
-  ok 1 [chromium] › tests\e2e\report.spec.ts:22:1 › sample file: summary and one tab per hiring manager (1.0s)
-  ok 2 [chromium] › tests\e2e\report.spec.ts:40:1 › messy file: the Needs a look tab explains each problem row (836ms)
-  ok 3 [chromium] › tests\e2e\report.spec.ts:49:1 › empty file: says it has no candidates (542ms)
-  ok 4 [chromium] › tests\e2e\report.spec.ts:55:1 › missing column: the message names Status (548ms)
-  ok 5 [chromium] › tests\e2e\report.spec.ts:61:1 › large file: 12,000 rows are read within 5 seconds (2.8s)
-  ok 6 [chromium] › tests\e2e\report.spec.ts:72:1 › Download .eml saves dana-wu.eml (698ms)
-  ok 7 [chromium] › tests\e2e\report.spec.ts:81:1 › stale file: warns, and one click uses the newest date in the file (624ms)
+  ok 1 [chromium] › tests\e2e\report.spec.ts:22:1 › sample file: summary and one tab per hiring manager (1.3s)
+  ok 2 [chromium] › tests\e2e\report.spec.ts:40:1 › messy file: the Needs a look tab explains each problem row (798ms)
+  ok 3 [chromium] › tests\e2e\report.spec.ts:49:1 › empty file: says it has no candidates (411ms)
+  ok 4 [chromium] › tests\e2e\report.spec.ts:55:1 › missing column: the message names Status (402ms)
+  ok 5 [chromium] › tests\e2e\report.spec.ts:61:1 › large file: 12,000 rows are read within 5 seconds (2.1s)
+  ok 6 [chromium] › tests\e2e\report.spec.ts:72:1 › Download .eml saves dana-wu.eml (595ms)
+  ok 7 [chromium] › tests\e2e\report.spec.ts:81:1 › stale file: warns, and one click uses the newest date in the file (538ms)
 
-  7 passed (23.0s)
+  7 passed (20.3s)

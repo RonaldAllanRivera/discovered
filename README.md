@@ -42,7 +42,7 @@ Nothing is dropped without telling you.
 
 - **No hiring manager:** the candidate goes on the **Unassigned** list, for you.
 - **No status date, a date it can't read, or a date in the future:** listed separately in the manager's email with the reason, so it can be checked in Discovered.
-- **Dates in different formats** (2026-11-30, 30 Nov 2026, Nov 30 2026, 11/30/2026): all read. For dates like 11/12/2026 it works out day/month order from the whole file and says which order it used.
+- **Dates in different formats** (2026-11-30, 30 Nov 2026, Nov 30 2026, 11/30/2026), including the way Excel saves them (30-Nov-26, 11/30/2026 14:05): all read. A time after the date is ignored. For dates like 11/12/2026 it works out day/month order from the whole file and says which order it used.
 - **The same row twice:** counted once.
 - **The same person and job with two different statuses:** keeps the newest and asks you to check which is right.
 - **A status it doesn't know:** listed under **Needs a look**.
@@ -91,7 +91,7 @@ npm run report -- <file.csv> [--as-of YYYY-MM-DD] [--out <dir>]
 - `--as-of`: the date to count days up to. Default: today.
 - `--out`: the folder to write to. Default: `out/`.
 
-It writes one `.eml` file per hiring manager, an `unassigned.eml` when some candidates have no manager, and a `needs-a-look.csv`. On the sample file:
+It writes one `.eml` file per hiring manager, an `unassigned.eml` when some candidates have no manager, and a `needs-a-look.csv`. In that file, a cell that starts with `=`, `+`, `-` or `@` gets a `'` in front, so Excel shows it as text instead of running it as a formula. On the sample file:
 
 ```text
 $ npm run report -- public/samples/sample-export.csv --as-of 2026-11-30
