@@ -21,3 +21,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Unit tests (Vitest), browser tests (Playwright) and screenshots in `docs/evidence/`.
 - Docker image, compose file and a GitHub Actions workflow.
 - Definition of done with the customer questions, the build plan, the README, the write-up and the next-steps note.
+- `DEPLOYMENT.md`: step-by-step deployment to Vercel or Docker, with a picture of what to check on the live site.

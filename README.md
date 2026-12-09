@@ -56,7 +56,7 @@ The full list is in the [definition of done](docs/definition-of-done.md#how-mess
 
 ## Run it yourself
 
-Both ways serve the page at http://localhost:3000.
+Both ways serve the page at http://localhost:3000. To put it online, on Vercel or your own server, follow [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ### With Docker
 
@@ -156,4 +156,4 @@ tests/e2e/       browser tests (Playwright)
 docs/            definition of done, plan, evidence, write-up, next steps
 ```
 
-More: [definition of done](docs/definition-of-done.md) · [build plan](docs/plans/2026-12-09-stuck-candidates-v1.md) · [write-up](docs/write-up.md) · [next steps and reuse](docs/next-steps-and-reuse.md) · [changelog](CHANGELOG.md)
+More: [definition of done](docs/definition-of-done.md) · [build plan](docs/plans/2026-12-09-stuck-candidates-v1.md) · [write-up](docs/write-up.md) · [next steps and reuse](docs/next-steps-and-reuse.md) · [deployment](DEPLOYMENT.md) · [changelog](CHANGELOG.md)
