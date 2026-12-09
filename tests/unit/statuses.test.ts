@@ -9,6 +9,10 @@ describe('normalizeStatus', () => {
     expect(normalizeStatus('On Hold')).toBeNull();
   });
   it('has labels', () => {
-    expect(STATUS_LABELS.new).toBe('New candidate');
+    expect(STATUS_LABELS).toEqual({
+      new: 'New candidate', send_assessment: 'Send Assessment', assessment_completed: 'Assessment Completed',
+      interview_requested: 'Interview Requested', interview_scheduled: 'Interview Scheduled',
+      offer_sent: 'Offer Sent', hired: 'Hired', rejected: 'Rejected',
+    });
   });
 });

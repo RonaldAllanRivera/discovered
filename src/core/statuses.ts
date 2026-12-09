@@ -13,11 +13,11 @@ const ALIASES: Record<StatusKey, string[]> = {
 
 export const STATUS_LABELS: Record<StatusKey, string> = {
   new: 'New candidate',
-  send_assessment: 'Send assessment',
-  assessment_completed: 'Assessment completed',
-  interview_requested: 'Interview requested',
-  interview_scheduled: 'Interview scheduled',
-  offer_sent: 'Offer sent',
+  send_assessment: 'Send Assessment',
+  assessment_completed: 'Assessment Completed',
+  interview_requested: 'Interview Requested',
+  interview_scheduled: 'Interview Scheduled',
+  offer_sent: 'Offer Sent',
   hired: 'Hired',
   rejected: 'Rejected',
 };
