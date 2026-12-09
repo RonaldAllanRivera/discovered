@@ -74,3 +74,20 @@ describe('dedupe rules', () => {
       '3 rows for this job: Hired (3 Nov 2026, row 3), Offer Sent (2 Nov 2026, row 4) and New candidate (1 Nov 2026, row 2). Check which is right in Discovered');
   });
 });
+
+describe('dedupe blank name and email', () => {
+  it('never groups such rows', () => {
+    const blank = { email: '', name: '' };
+    const a = dedupe([
+      app({ ...blank, rowNumber: 2, date: '2026-11-01' }),
+      app({ ...blank, rowNumber: 3, status: 'hired', statusRaw: 'Hired', date: '2026-11-02' }),
+    ]);
+    expect(a.apps).toHaveLength(2);
+    expect(a.conflictRowsMerged).toBe(0);
+    expect(a.duplicatesRemoved).toBe(0);
+    expect(a.apps.every((x) => x.notes.length === 0)).toBe(true);
+    const b = dedupe([app({ ...blank, rowNumber: 2 }), app({ ...blank, rowNumber: 3 })]);
+    expect(b.apps).toHaveLength(2);
+    expect(b.duplicatesRemoved).toBe(0);
+  });
+});

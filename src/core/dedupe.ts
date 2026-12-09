@@ -2,7 +2,8 @@ import type { Application } from './types';
 import { formatDateShort } from './dates';
 import { STATUS_LABELS } from './statuses';
 
-const personKey = (a: Application) => (a.email !== '' ? a.email : `name:${a.name.toLowerCase()}`);
+const personKey = (a: Application) =>
+  a.email !== '' ? a.email : a.name !== '' ? `name:${a.name.toLowerCase()}` : `row:${a.rowNumber}`;
 const jobKey = (a: Application) => a.job.toLowerCase().replace(/\s+/g, ' ').trim();
 const statusKey = (a: Application) => a.status ?? a.statusRaw.toLowerCase();
 
