@@ -15,6 +15,9 @@ describe('parseDate', () => {
   it('reads two-digit year', () => expect(parseDate('11/12/26', 'MDY').date).toBe('2026-11-12'));
   it('flags ambiguous date when conflicting', () =>
     expect(parseDate('11/12/2026', 'MDY', true)).toEqual({ date: null, problem: 'Date "11/12/2026" could be 12 Nov 2026 or 11 Dec 2026' }));
+  it('conflicting: day/month-only date still reads', () => expect(parseDate('25/11/2026', 'MDY', true).date).toBe('2026-11-25'));
+  it('conflicting: month/day-only date still reads', () => expect(parseDate('11/25/2026', 'MDY', true).date).toBe('2026-11-25'));
+  it('conflicting: same date both ways reads', () => expect(parseDate('11/11/2026', 'MDY', true).date).toBe('2026-11-11'));
   it('reports empty', () => expect(parseDate('', 'MDY')).toEqual({ date: null, problem: 'No status date' }));
   it('reports unreadable text', () => expect(parseDate('next tuesday', 'MDY').problem).toBe('Date "next tuesday" could not be read'));
   it('rejects impossible date', () => expect(parseDate('2026-02-30', 'MDY').problem).toBe('Date "2026-02-30" could not be read'));
@@ -28,6 +31,8 @@ describe('detectDateOrder', () => {
   it('assumes MDY when ambiguous', () => expect(detectDateOrder(['11/12/2026'])).toEqual({
     order: 'MDY', conflicting: false, reason: 'All slash dates could be read either way; assumed US month/day' }));
   it('flags conflicting', () => expect(detectDateOrder(['11/25/2026', '25/11/2026'])?.conflicting).toBe(true));
+  it('pins conflicting reason', () => expect(detectDateOrder(['11/25/2026', '25/11/2026'])).toEqual({
+    order: 'MDY', conflicting: true, reason: 'Slash dates are mixed: "11/25/2026" can only be month/day but "25/11/2026" can only be day/month' }));
   it('returns null without slash dates', () => expect(detectDateOrder(['2026-11-30'])).toBeNull());
 });
 

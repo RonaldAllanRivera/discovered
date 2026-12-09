@@ -91,12 +91,13 @@ export function parseDate(raw: string, order: DateOrder, conflicting = false): {
     const a = Number(m[1]);
     const b = Number(m[2]);
     const y = fullYear(m[3]);
-    if (conflicting && a <= 12 && b <= 12 && a !== b) {
-      const first = build(y, a, b);
-      const second = build(y, b, a);
-      if (first && second) {
+    if (conflicting) {
+      const first = build(y, a, b); // month/day
+      const second = build(y, b, a); // day/month
+      if (first && second && first !== second) {
         return { date: null, problem: `Date "${v}" could be ${formatDateShort(first)} or ${formatDateShort(second)}` };
       }
+      return ok(first ?? second);
     }
     return ok(order === 'MDY' ? build(y, a, b) : build(y, b, a));
   }
