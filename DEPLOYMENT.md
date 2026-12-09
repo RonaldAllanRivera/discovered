@@ -30,7 +30,7 @@ Vercel changes its screens now and then. The button names below are the ones Ver
    - **Environment Variables**: leave empty. In particular, don't add `BUILD_STANDALONE`: that one is only for the Docker image (see "How it works inside").
 4. Click **Deploy** and wait. The first build usually takes a minute or two.
 5. When Vercel says the deployment is ready, open the project. The production address is listed under **Domains**.
-6. Recommended: in the project's **Settings**, open **Build and Deployment**, set **Node.js Version** to **24.x** and save. Docker and the GitHub tests both use Node 24, so this keeps all three the same. The change applies to the next deployment: on the **Deployments** page, open the **⋯** menu on the newest one and choose **Redeploy**.
+6. Nothing to set for Node.js. `package.json` says `"engines": { "node": "24.x" }`, and Vercel uses that instead of the **Node.js Version** in its settings, so Vercel, Docker and the GitHub tests all run Node 24. The build log shows a line saying the `engines` field overrides the project setting: that is expected.
 
 ## Part 2: Check that it works (2 minutes)
 
@@ -73,7 +73,7 @@ The files that matter for deploying:
 
 | File | What it does |
 |---|---|
-| [`package.json`](package.json) | The `build` and `start` commands that Vercel, Docker and you all use |
+| [`package.json`](package.json) | The `build` and `start` commands that Vercel, Docker and you all use, and the Node.js version (`engines`) Vercel builds with |
 | [`next.config.ts`](next.config.ts) | Next.js settings. It builds a self-contained server only when `BUILD_STANDALONE=1`, which only the Dockerfile sets. On Vercel it isn't set, so Vercel builds the app its own way |
 | [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml) | The self-hosted path (Part 4). Vercel ignores them |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | The tests on every push. Separate from Vercel |
