@@ -1,0 +1,15 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+
+  report:
+    profiles: ["cli"]
+    build:
+      context: .
+      target: builder
+    entrypoint: ["npx", "tsx", "src/cli/report.ts"]
+    volumes:
+      - ./public/samples:/app/public/samples:ro
+      - ./out:/app/out
