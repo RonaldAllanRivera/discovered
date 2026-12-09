@@ -1,0 +1,87 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import Papa from 'papaparse';
+import { FIELD_LABELS, buildEmail, buildReport, formatDate, formatSummary, toEml } from '../core';
+
+const USAGE = 'Usage: npm run report -- <file.csv> [--as-of YYYY-MM-DD] [--out <dir>]';
+
+function usageExit(): never {
+  console.error(USAGE);
+  process.exit(1);
+}
+
+function parseArgs(argv: string[]) {
+  let file: string | undefined;
+  let asOf: string | undefined;
+  let out = 'out';
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--as-of' || a === '--out') {
+      const v = argv[++i];
+      if (v === undefined) usageExit();
+      if (a === '--out') out = v;
+      else {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) usageExit();
+        asOf = v;
+      }
+    } else if (a.startsWith('--') || file !== undefined) usageExit();
+    else file = a;
+  }
+  if (file === undefined) usageExit();
+  return { file, asOf, out };
+}
+
+function main() {
+  const { file, asOf, out } = parseArgs(process.argv.slice(2));
+  let bytes: Uint8Array;
+  try {
+    bytes = fs.readFileSync(file);
+  } catch {
+    console.error(`Could not read ${file}`);
+    process.exit(1);
+  }
+  const report = buildReport(bytes, asOf ? { asOf } : {});
+  if (report.fatal) {
+    console.error(report.fatal.message);
+    process.exit(1);
+  }
+
+  console.log(formatSummary(report.summary));
+  const info = report.file;
+  const notes: string[] = [];
+  if (info) {
+    if (info.dateOrder) notes.push(info.dateOrder.reason);
+    if (info.columns.ignored.length) notes.push(`Ignored columns: ${info.columns.ignored.join(', ')}`);
+    if (info.columns.missingOptional.length) {
+      notes.push(`Missing columns (optional): ${info.columns.missingOptional.map((f) => FIELD_LABELS[f]).join(', ')}`);
+    }
+    if (info.blankRowsSkipped > 0) notes.push(`Blank rows skipped: ${info.blankRowsSkipped}`);
+    if (info.encoding === 'windows-1252') notes.push('Read as Windows-1252');
+    notes.push(...info.warnings);
+  }
+  for (const n of notes) console.log(`- ${n}`);
+  if (report.staleFileDays !== null && info?.newestDate) {
+    console.log(
+      `Note: the newest date in this file is ${formatDate(info.newestDate)}, ${report.staleFileDays} days before ${formatDate(report.asOf)}. Use --as-of ${info.newestDate} to count up to that date.`,
+    );
+  }
+
+  fs.mkdirSync(out, { recursive: true });
+  let count = 0;
+  for (const list of report.managers) {
+    const draft = buildEmail(list, report.asOf, '');
+    fs.writeFileSync(path.join(out, draft.fileName), toEml(draft));
+    count++;
+  }
+  const rows = report.needsLook.map((i) => ({
+    Row: i.app.rowNumber, Candidate: i.app.name, Job: i.app.job, Status: i.app.statusRaw, Reason: i.reason,
+  }));
+  fs.writeFileSync(
+    path.join(out, 'needs-a-look.csv'),
+    Papa.unparse({ fields: ['Row', 'Candidate', 'Job', 'Status', 'Reason'], data: rows.map((r) => [r.Row, r.Candidate, r.Job, r.Status, r.Reason]) }) + '\r\n',
+  );
+  count++;
+  console.log(`Wrote ${count} files to ${out}`);
+}
+
+main();

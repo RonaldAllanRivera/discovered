@@ -1,4 +1,4 @@
-export { buildReport, formatSummary } from './report';
+export { buildReport, formatSummary, FIELD_LABELS } from './report';
 export { buildEmail, toEml, toMailto, escapeHtml } from './email';
 export { formatDate, formatDateShort, toIsoLocal } from './dates';
 export { decodeCsvBytes } from './csv';

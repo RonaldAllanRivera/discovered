@@ -7,7 +7,7 @@ import { dedupe } from './dedupe';
 import { evaluate } from './evaluate';
 import { DEFAULT_RULES, STALE_FILE_DAYS } from './rules';
 
-const FIELD_LABELS: Record<Field, string> = {
+export const FIELD_LABELS: Record<Field, string> = {
   name: 'Candidate Name', email: 'Email', job: 'Job Title', manager: 'Hiring Manager',
   status: 'Status', statusDate: 'Status Date', score: 'Assessment Score',
 };

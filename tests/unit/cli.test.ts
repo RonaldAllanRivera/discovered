@@ -1,0 +1,53 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import Papa from 'papaparse';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+const root = path.resolve(__dirname, '../..');
+const tsx = path.join(root, 'node_modules/tsx/dist/cli.mjs');
+let tmp: string;
+
+function run(...args: string[]) {
+  return spawnSync(process.execPath, [tsx, 'src/cli/report.ts', ...args], { cwd: root, encoding: 'utf8' });
+}
+
+beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stuck-cli-')); });
+afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
+
+describe('cli', () => {
+  it('writes one .eml per manager and needs-a-look.csv', () => {
+    const out = path.join(tmp, 'nested', 'out');
+    const r = run('public/samples/sample-export.csv', '--as-of', '2026-11-30', '--out', out);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('47 rows read: 1 duplicate removed, 2 conflicting rows merged, 21 stuck, 5 with no date, 5 need a look, 9 on track, 4 closed');
+    expect(r.stdout).toContain('Wrote 4 files to');
+    expect(fs.readdirSync(out).sort()).toEqual(['dana-wu.eml', 'mike-torres.eml', 'needs-a-look.csv', 'unassigned.eml']);
+    const parsed = Papa.parse<string[]>(fs.readFileSync(path.join(out, 'needs-a-look.csv'), 'utf8').trim(), { header: true });
+    expect(parsed.meta.fields).toEqual(['Row', 'Candidate', 'Job', 'Status', 'Reason']);
+    expect(parsed.data).toHaveLength(5);
+  });
+
+  it('notes when the file is older than the as-of date', () => {
+    const r = run('public/samples/sample-export.csv', '--as-of', '2026-12-09', '--out', path.join(tmp, 'out'));
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('Use --as-of 2026-11-30');
+  });
+
+  it('fails on an empty file and writes nothing', () => {
+    const out = path.join(tmp, 'out');
+    const r = run('public/samples/messy/empty.csv', '--out', out);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('This file has no candidates');
+    expect(fs.existsSync(out)).toBe(false);
+  });
+
+  it('prints usage for a missing file argument, bad date or unknown flag', () => {
+    for (const args of [[], ['x.csv', '--as-of', '30-11-2026'], ['x.csv', '--nope']]) {
+      const r = run(...args);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('Usage');
+    }
+  });
+});
