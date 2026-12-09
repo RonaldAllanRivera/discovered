@@ -9,6 +9,7 @@ async function load(page: Page, file: string, asOf: string | null = AS_OF) {
   const date = page.getByLabel('Counting days up to');
   await expect(date).toBeVisible();
   if (asOf) await date.fill(asOf);
+  await date.blur(); // no field should show focus or a selection in screenshots
 }
 
 // Chrome does not paint an off-screen sandboxed iframe, so bring the preview into view first.
@@ -62,6 +63,7 @@ test('large file: 12,000 rows are read within 5 seconds', async ({ page }) => {
   await page.locator('input[type="file"]').setInputFiles('public/samples/large/applicants-12000.csv');
   await expect(page.getByText('12,000 rows read')).toBeVisible({ timeout: 5_000 });
   await page.getByLabel('Counting days up to').fill(AS_OF);
+  await page.getByLabel('Counting days up to').blur();
   await expect(page.getByText('12,000 rows read')).toBeVisible();
   await showPreview(page);
   await page.screenshot({ path: `${EVIDENCE}/05-large-file.png`, fullPage: true });
