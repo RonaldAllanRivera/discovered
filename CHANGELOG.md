@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- On a screen scaled to 125%, as many Windows laptops are, the email preview no longer changes height on every frame.
+
 ## [1.0.0] - 2026-12-09
 
 ### Added

@@ -78,6 +78,7 @@ I used Claude Code. I set the definition of done, made the decisions, and direct
 | When two rows for the same person and job conflicted and the newest was Hired or Rejected, the "check which is right" flag appeared nowhere. The plan had put the closed check before the flag check. Such rows now go to Needs a look. | Final whole-branch review | `89ec099` |
 | Dates as Excel saves them (30-Nov-26, 11/30/2026 14:05) were reported as unreadable, although the page tells users to save from Excel. Checked against the sample re-saved by Excel: 6 stuck candidates had moved to "no status date". | Final whole-branch review | `89ec099` |
 | `needs-a-look.csv` wrote cells as they were, so a candidate name starting with `=` would run as a formula when opened in Excel. Such cells are now escaped, including one with a line break, which Papa Parse's default pattern misses. | Final whole-branch review | `89ec099` |
+| On a screen scaled to 125%, as many Windows laptops are, the email preview changed height on every frame, so the table at the bottom flickered. The browser tests ran at 100% and passed. A new test starts Chrome as if on a 125% screen. | Me, on the live site. The agent had seen a 1 px version of it a few hours earlier and wrongly judged it invisible. | `7b432c7` |
 
 Process problems caught on the way:
 
