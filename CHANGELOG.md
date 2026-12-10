@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `npm run lint` now fails if a file in `src/core/` imports React, Next.js, Node or the page's own code, or uses a browser or Node global such as `window`, `localStorage` or `process`. A unit test checks the rule fires.
+- Property-based tests (fast-check): hundreds of random files, tidy and messy, each checked for "every row is accounted for" and "never crashes".
+- Browser tests for what the page remembers and resets: a spreadsheet file is refused, a manager's address is remembered after a reload, and a new file opens on its first tab, counting up to today.
+- A diagram in the README of how a file becomes the emails.
+
+### Changed
+
+- The page's state moved out of `StuckReportApp` into a `useStuckReport` hook. The page works the same; all 15 browser tests pass.
+
 ### Fixed
 
 - On a screen scaled to 125%, as many Windows laptops are, the email preview no longer changes height on every frame.

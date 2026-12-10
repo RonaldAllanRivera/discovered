@@ -6,8 +6,11 @@
  RUN  v5.1.2 E:/code/discovered
 
 
- Test Files  11 passed (11)
-      Tests  153 passed (153)
-   Start at  22:28:43
-   Duration  6.32s (tests 86%, import 8%, transform 3%, worker 2%)
+ Test Files  13 passed (13)
+      Tests  174 passed (174)
+   Start at  13:49:04
+   Duration  7.55s (tests 89%, import 8%, transform 1%, worker 1%)
+
+    Isolate  13 workers spawned · ~610ms startup each (spawn + environment, per file)
+             at least ~523ms faster with isolate: false — reuses workers across files instead of one per file
 

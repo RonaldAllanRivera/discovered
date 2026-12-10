@@ -26,7 +26,7 @@ Built with Claude Code, starting from a definition of done written before any co
 |---|---|---|
 | **Problem framing** | [Definition of done](docs/definition-of-done.md) | Written before the first line of code (commit `4870ba0`). It finds a second problem in the request: exporting only last week's applicants misses anyone who has been stuck for longer. Nine questions for the customer, each with the assumption the build follows until they answer. The [write-up](docs/write-up.md#assumptions) lists every assumption, and what changes if an answer is different. |
 | **Agent fluency** | [How I worked with the agent](docs/write-up.md#how-i-worked-with-the-agent), and the raw session logs sent with the submission email | A 12-task plan, then one implementer agent and a separate reviewer agent per task, run in parallel where the files didn't overlap. A final review of the whole branch on the most capable model. Eleven bugs caught before submission, each listed with who caught it and the commit that fixed it. |
-| **Self-verification** | [Tests and evidence](#tests-and-evidence) and the [CI runs](https://github.com/RonaldAllanRivera/discovered/actions/workflows/ci.yml) | 153 unit tests and 12 browser tests, run on a clean machine on every push. The sample's totals were counted by hand before the build, and a test checks that the tool gets the same numbers. Screenshots of the normal, messy, empty, missing-column and 12,000-row files, of a downloaded email as it arrives, and of the live site. |
+| **Self-verification** | [Tests and evidence](#tests-and-evidence) and the [CI runs](https://github.com/RonaldAllanRivera/discovered/actions/workflows/ci.yml) | 174 unit tests and 15 browser tests, run on a clean machine on every push. The sample's totals were counted by hand before the build, and a test checks that the tool gets the same numbers. Screenshots of the normal, messy, empty, missing-column and 12,000-row files, of a downloaded email as it arrives, and of the live site. |
 | **Robustness** | [What it does with messy files](#what-it-does-with-messy-files) | Every messy case in the brief is covered by a sample file and tests. The summary line says where every row went, and the numbers always add up. |
 | **Runs in under 10 minutes** | [Run it yourself](#run-it-yourself) | One Docker command: about 2 minutes from a cold build. On GitHub's clean machine, install, build and every test take about a minute. |
 | **Plain English** | [For the office manager](#for-the-office-manager-every-monday), below | Five steps for Monday morning, written for her, not for a developer. |
@@ -142,10 +142,12 @@ This reads files from `public/samples/` and writes to `out/`.
 
 | Command | What it checks |
 |---|---|
-| `npm test` | Unit tests (Vitest): the 3-day and more-than-7-day limits, the hand-counted totals for the sample, every messy sample file, the row accounting, the emails, the command-line version, and a 12,000-row file read correctly in under 10 seconds (a guard against a slowdown, not a speed benchmark) |
-| `npm run test:e2e` | Browser tests (Playwright): builds the app, then opens the sample, messy, empty, missing-column and 12,000-row files, downloads an `.eml`, and checks the stale-file warning, **Open in email app**, the preview's focus ring, the tabs on a phone-width screen, that a CSV cell can never run script, and that the preview holds still on a screen scaled to 125%. Saves the screenshots below. |
+| `npm test` | Unit tests (Vitest): the 3-day and more-than-7-day limits, the hand-counted totals for the sample, every messy sample file, the row accounting, the emails, the command-line version, and a 12,000-row file read correctly in under 10 seconds (a guard against a slowdown, not a speed benchmark). Property-based tests (fast-check) feed in hundreds of random files, tidy and messy, and check that every row is still accounted for and nothing crashes. A last test checks that the lint rule keeping `src/core/` plain TypeScript still fires |
+| `npm run test:e2e` | Browser tests (Playwright): builds the app, then opens the sample, messy, empty, missing-column and 12,000-row files, downloads an `.eml`, and checks the stale-file warning, **Open in email app**, the preview's focus ring, the tabs on a phone-width screen, that a CSV cell can never run script, and that the preview holds still on a screen scaled to 125%. Also checks what the page remembers and resets: a spreadsheet file is refused, a manager's address is remembered after a reload, and a new file opens on its first tab, counting up to today. Saves the screenshots below. |
 | `npm run typecheck` | TypeScript types |
-| `npm run lint` | ESLint |
+| `npm run lint` | ESLint, including the rule that keeps `src/core/` free of React, Next.js, Node and browser APIs |
+
+On Windows, if every test file fails at once with "Vitest failed to find the runner", the terminal is in `e:\` instead of `E:\`. Run `cd E:\code\discovered` (with a capital drive letter) and try again. This is a Vitest issue ([vitest#5251](https://github.com/vitest-dev/vitest/issues/5251)); PowerShell and CI are not affected.
 
 GitHub Actions runs all four on a clean machine on every push: [CI runs](https://github.com/RonaldAllanRivera/discovered/actions/workflows/ci.yml).
 
@@ -168,15 +170,44 @@ Evidence, in [`docs/evidence/`](docs/evidence/):
 ## How it's built
 
 - All the logic lives in `src/core/`: plain TypeScript with no React, Next.js or Node imports. The page, the command-line version and the tests all call the same `buildReport()`.
+- `npm run lint` enforces that. A file in `src/core/` that imports React, Next.js, Node or the page's own code, or uses `window`, `localStorage` or `process`, fails the lint. [`tests/unit/architecture.test.ts`](tests/unit/architecture.test.ts) checks the rule still fires.
 - The page uses Next.js 16.5 and React 19. It reads the file in the browser. Nothing is uploaded or stored, except the managers' email addresses, which the browser remembers.
+- The page's state (the file, the counting date, the open tab, the managers' addresses) lives in one hook, [`useStuckReport`](src/components/useStuckReport.ts). The components only lay it out.
 - The stuck limits, reasons and next actions live in one file, [`src/core/rules.ts`](src/core/rules.ts). Changing a limit is a one-line edit.
 - Docker builds a standalone Next.js server. GitHub Actions runs lint, typecheck and all tests on every push.
+
+How a file becomes the emails. The arrows only point down: `src/core/` never imports from the page or the command line.
+
+```text
+ The page (src/components/)               The command line (src/cli/)
+ drop a file, pick a date                 report.ts file.csv --as-of
+              │                                        │
+              └──────────────────┬─────────────────────┘
+                                 ▼
+ src/core/   buildReport(file, { asOf, rules })
+             1. csv.ts        decode the bytes, read the rows
+             2. columns.ts    find each column by name
+             3. dates.ts      read the dates, work out day/month order
+             4. normalize.ts  one clean record per row
+             5. dedupe.ts     remove duplicates, flag conflicting rows
+             6. evaluate.ts   stuck, no date, needs a look, on track or closed
+                              (limits, reasons and actions from rules.ts)
+             7. report.ts     group by hiring manager, count every row
+                                 │
+                                 ▼
+             Report ──► email.ts: text, HTML, .eml and mailto for each manager
+                                 │
+              ┌──────────────────┴─────────────────────┐
+              ▼                                        ▼
+ a tab and a ready email per manager        one .eml per manager, needs-a-look.csv
+```
 
 ```text
 src/core/        all the logic: CSV reader, column and status matching, dates, rules,
                  duplicates, the report and the email drafts
 src/app/         the Next.js page
-src/components/  parts of the page: file drop, report header, email panel, Needs a look table
+src/components/  parts of the page: file drop, report header, email panel, Needs a look table,
+                 and useStuckReport, which holds the page's state
 src/lib/         browser helpers: download, copy, remembered email addresses
 src/cli/         the command-line version
 scripts/         generates the 12,000-row test file

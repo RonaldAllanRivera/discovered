@@ -1,28 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { buildReport, countInEmail, toIsoLocal, type IsoDate, type ManagerList } from '@/core';
-import { loadManagerEmails, saveManagerEmail } from '@/lib/browser';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import FileDrop from './FileDrop';
 import ReportHeader from './ReportHeader';
 import EmailPanel from './EmailPanel';
 import NeedsLookPanel from './NeedsLookPanel';
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const SPREADSHEET = /\.(xlsx|xlsm|xls|numbers|ods)$/i;
-
-interface Loaded {
-  name: string;
-  bytes: Uint8Array;
-}
-interface Tab {
-  key: string;
-  label: string;
-  count: number;
-  list: ManagerList | null; // null: the Needs a look tab
-}
-
-const emailKey = (l: ManagerList) => (l.isUnassigned ? '(no hiring manager)' : l.manager.toLowerCase());
+import { useStuckReport } from './useStuckReport';
 
 // The width of the fade at each end of the tab strip. A tab brought into view clears it.
 const FADE = 32;
@@ -37,16 +20,13 @@ function revealTab(tab: HTMLElement) {
   else if (end > strip.scrollLeft) strip.scrollLeft = end;
 }
 
+// Lays out the page. The state lives in useStuckReport; this file handles the tab strip's scrolling,
+// fades and keyboard moves.
 export default function StuckReportApp() {
-  const [file, setFile] = useState<Loaded | null>(null);
-  const [asOf, setAsOf] = useState<IsoDate>('');
-  const [dateText, setDateText] = useState('');
-  const [emails, setEmails] = useState<Record<string, string>>({});
-  const [selected, setSelected] = useState<string | null>(null);
-  const [status, setStatus] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const loadId = useRef(0);
+  const {
+    file, report, dateText, status, busy, error, tabs, activeIndex,
+    loadFile, loadSample, changeDate, pickDate, toFor, changeTo, select,
+  } = useStuckReport();
   const ids = useId();
   const stripRef = useRef<HTMLDivElement>(null);
   // Whether there are more tabs out of sight to the left or right of the strip.
@@ -67,85 +47,6 @@ export default function StuckReportApp() {
     };
   }, []);
 
-  // Recomputed only when the file or the counting date changes.
-  const report = useMemo(() => (file && asOf ? buildReport(file.bytes, { asOf }) : null), [file, asOf]);
-
-  const start = (name: string) => {
-    const id = ++loadId.current;
-    setBusy(true);
-    setError(null);
-    setStatus(`Opening ${name}…`);
-    return id;
-  };
-  const fail = (message: string) => {
-    setBusy(false);
-    setStatus('');
-    setError(message);
-  };
-  const accept = (name: string, bytes: Uint8Array) => {
-    // Read the clock here, in the event, never during render.
-    const today = toIsoLocal(new Date());
-    setFile({ name, bytes });
-    setAsOf(today);
-    setDateText(today);
-    setEmails(loadManagerEmails());
-    setSelected(null);
-    setBusy(false);
-    setError(null);
-    setStatus(`Opened ${name}.`);
-  };
-
-  const loadFile = async (f: File) => {
-    if (SPREADSHEET.test(f.name)) {
-      loadId.current++;
-      fail(`${f.name} is a spreadsheet file. In Excel, choose File, then Save As, and pick CSV. Then drop the .csv file here.`);
-      return;
-    }
-    const id = start(f.name);
-    try {
-      const bytes = new Uint8Array(await f.arrayBuffer());
-      if (id === loadId.current) accept(f.name, bytes);
-    } catch {
-      if (id === loadId.current) fail(`Couldn't read ${f.name}. Choose it again, or save a fresh export from Discovered.`);
-    }
-  };
-
-  const loadSample = async (path: string) => {
-    const name = path.slice(path.lastIndexOf('/') + 1);
-    const id = start(name);
-    try {
-      const res = await fetch(path);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      if (id === loadId.current) accept(name, bytes);
-    } catch {
-      if (id === loadId.current) fail(`Couldn't open ${name}. Reload the page and try again.`);
-    }
-  };
-
-  const changeDate = (value: string) => {
-    setDateText(value);
-    if (ISO_DATE.test(value)) setAsOf(value);
-  };
-  const pickDate = (iso: IsoDate) => {
-    setDateText(iso);
-    setAsOf(iso);
-  };
-  const changeTo = (list: ManagerList, value: string) => {
-    const key = emailKey(list);
-    setEmails((prev) => ({ ...prev, [key]: value }));
-    saveManagerEmail(key, value);
-  };
-
-  const tabs: Tab[] =
-    report && !report.fatal
-      ? [
-          // The number is everyone the tab's email lists: stuck, and with no status date.
-          ...report.managers.map((m, i) => ({ key: `${i}:${m.manager}`, label: m.manager, count: countInEmail(m), list: m })),
-          { key: 'needs-look', label: 'Needs a look', count: report.needsLook.length, list: null },
-        ]
-      : [];
-  const activeIndex = Math.max(0, tabs.findIndex((t) => t.key === selected));
   const active = tabs[activeIndex];
   const activeList = active?.list ?? null;
   const tabId = (i: number) => `${ids}-tab-${i}`;
@@ -186,7 +87,7 @@ export default function StuckReportApp() {
     const next = moves[e.key];
     if (next === undefined) return;
     e.preventDefault();
-    setSelected(tabs[next].key);
+    select(tabs[next].key);
     document.getElementById(tabId(next))?.focus();
   };
 
@@ -239,7 +140,7 @@ export default function StuckReportApp() {
                     // The click reveals it too: Safari and Firefox on a Mac don't focus a clicked button.
                     onFocus={(e) => revealTab(e.currentTarget)}
                     onClick={(e) => {
-                      setSelected(t.key);
+                      select(t.key);
                       revealTab(e.currentTarget);
                     }}
                     onKeyDown={(e) => onTabKey(e, i)}
@@ -280,7 +181,7 @@ export default function StuckReportApp() {
                 key={active.key}
                 list={activeList}
                 asOf={report.asOf}
-                to={emails[emailKey(activeList)] ?? ''}
+                to={toFor(activeList)}
                 onToChange={(v) => changeTo(activeList, v)}
               />
             ) : (
